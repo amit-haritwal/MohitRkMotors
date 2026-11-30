@@ -8,30 +8,40 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Customers, Vehicles &amp; Account Ledger" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0" />
-                    <TextBox x:Name="SearchBox" Width="260" KeyDown="SearchBox_KeyDown" Margin="0,0,8,0" />
-                    <Button Content="Search" Style="{StaticResource SecondaryButton}" Click="Search_Click" />
-                </StackPanel>
-                <Button DockPanel.Dock="Right" Content="+ New Customer" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="NewCustomer_Click" />
-            </DockPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="Customers &amp; Ledger" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,2,14,2" />
+                    <ComboBox x:Name="CustomerTypeFilterCombo" Width="165" Margin="0,2,8,2" SelectedIndex="0" SelectionChanged="CustomerTypeFilter_Changed">
+                        <ComboBoxItem Content="All Customers" Tag="All" />
+                        <ComboBoxItem Content="Non-GST / Kachha" Tag="NonGstOnly" />
+                        <ComboBoxItem Content="GST Registered" Tag="GstOnly" />
+                    </ComboBox>
+                    <TextBox x:Name="SearchBox" Width="210" KeyDown="SearchBox_KeyDown" Margin="0,2,8,2" />
+                    <Button Content="Search" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="Search_Click" />
+                </WrapPanel>
+                <Button Grid.Column="1" Content="+ New Customer" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Click="NewCustomer_Click" />
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.25*" />
+                <ColumnDefinition Width="1.2*" />
                 <ColumnDefinition Width="14" />
-                <ColumnDefinition Width="1.15*" />
+                <ColumnDefinition Width="1.2*" />
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="8">
                 <DataGrid x:Name="CustomersGrid" IsReadOnly="True" SelectionChanged="CustomersGrid_SelectionChanged">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Customer Name" Binding="{Binding Name}" Width="1.4*" />
-                        <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="1.0*" />
-                        <DataGridTextColumn Header="GSTIN" Binding="{Binding GSTIN}" Width="1.0*" />
-                        <DataGridTextColumn Header="Address" Binding="{Binding Address}" Width="1.4*" />
+                        <DataGridTextColumn Header="Customer Name" Binding="{Binding Name}" Width="1.35*" />
+                        <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="0.95*" />
+                        <DataGridCheckBoxColumn Header="GST?" Binding="{Binding IsGstCustomer}" Width="50" />
+                        <DataGridTextColumn Header="GSTIN" Binding="{Binding GSTIN}" Width="0.95*" />
+                        <DataGridTextColumn Header="Address" Binding="{Binding Address}" Width="1.25*" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
@@ -57,44 +67,48 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.4*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="1.0*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Address" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox x:Name="AddressBox" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="GSTIN" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox x:Name="GstinBox" CharacterCasing="Upper" />
-                            </StackPanel>
-                        </Grid>
+                        <TextBlock Text="Address" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBox x:Name="AddressBox" Margin="0,0,0,8" />
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                            <Button Content="Save Customer" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="SaveCustomer_Click" />
-                            <Button x:Name="ExportStatementBtn" Content="Export Ledger Statement PDF" Style="{StaticResource SecondaryButton}" IsEnabled="False" Click="ExportStatement_Click" />
+                        <CheckBox x:Name="IsGstCustomerCheck" Content="GST Registered Customer (show GSTIN)" Margin="0,2,0,8"
+                                  Checked="IsGstCustomerCheck_Changed" Unchecked="IsGstCustomerCheck_Changed" />
+
+                        <StackPanel x:Name="CustomerGstinEditPanel" Visibility="Collapsed" Margin="0,0,0,10">
+                            <TextBlock Text="Customer GSTIN" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GstinBox" CharacterCasing="Upper" />
                         </StackPanel>
 
-                        <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,10">
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button Content="Save Customer" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="SaveCustomer_Click" />
+                            <Button x:Name="ExportStatementBtn" Content="Export Ledger PDF" Style="{StaticResource SecondaryButton}" Margin="0,2,0,2" IsEnabled="False" Click="ExportStatement_Click" />
+                        </WrapPanel>
+
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="Customer Bills / Ledger" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                            <ComboBox x:Name="LedgerBillTypeCombo" DockPanel.Dock="Right" HorizontalAlignment="Right" Width="175" SelectedIndex="0" SelectionChanged="LedgerBillTypeCombo_Changed">
+                                <ComboBoxItem Content="All Bills" Tag="All" />
+                                <ComboBoxItem Content="Kachha / Estimate Only" Tag="EstimateOnly" />
+                                <ComboBoxItem Content="GST Tax Invoice Only" Tag="GstInvoiceOnly" />
+                            </ComboBox>
+                        </DockPanel>
+
+                        <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8">
                             <TextBlock x:Name="LedgerSummaryText" Text="Select a customer to view account ledger &amp; vehicles." FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
                         </Border>
 
-                        <TextBlock Text="Customer Bills / Ledger" FontSize="13" FontWeight="Bold" Margin="0,0,0,4" />
-                        <DataGrid x:Name="LedgerBillsGrid" IsReadOnly="True" Height="160" Margin="0,0,0,10" MouseDoubleClick="LedgerBillsGrid_MouseDoubleClick">
+                        <DataGrid x:Name="LedgerBillsGrid" IsReadOnly="True" Height="150" Margin="0,0,0,10" MouseDoubleClick="LedgerBillsGrid_MouseDoubleClick">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Bill #" Binding="{Binding InvoiceNumber}" Width="0.9*" />
-                                <DataGridTextColumn Header="Date" Binding="{Binding InvoiceDate, StringFormat=dd-MM-yy}" Width="0.8*" />
-                                <DataGridTextColumn Header="Total" Binding="{Binding GrandTotal, StringFormat=0.00}" Width="0.8*" />
-                                <DataGridTextColumn Header="Paid" Binding="{Binding AmountPaid, StringFormat=0.00}" Width="0.8*" />
-                                <DataGridTextColumn Header="Balance" Binding="{Binding BalanceDue, StringFormat=0.00}" Width="0.8*" />
+                                <DataGridTextColumn Header="Variant" Binding="{Binding BillType}" Width="0.75*" />
+                                <DataGridTextColumn Header="Date" Binding="{Binding InvoiceDate, StringFormat=dd-MM-yy}" Width="0.75*" />
+                                <DataGridTextColumn Header="Total" Binding="{Binding GrandTotal, StringFormat=0.00}" Width="0.75*" />
+                                <DataGridTextColumn Header="Paid" Binding="{Binding AmountPaid, StringFormat=0.00}" Width="0.75*" />
+                                <DataGridTextColumn Header="Balance" Binding="{Binding BalanceDue, StringFormat=0.00}" Width="0.75*" />
                             </DataGrid.Columns>
                         </DataGrid>
 
                         <TextBlock Text="Linked Vehicles" FontSize="13" FontWeight="Bold" Margin="0,0,0,4" />
-                        <ListBox x:Name="VehiclesList" DisplayMemberPath="RegistrationNumber" Height="85" BorderBrush="#D1D5DB" />
+                        <ListBox x:Name="VehiclesList" DisplayMemberPath="RegistrationNumber" Height="80" BorderBrush="#D1D5DB" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>

@@ -16,6 +16,15 @@ namespace MohitRkMotors.Billing.Core.Data
 
     public class InvoiceRepository
     {
+        private const string InvoiceSelectColumns = @"
+            InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
+            CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
+            CustomerAddressSnapshot, CustomerGstinSnapshot,
+            VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
+            Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
+            TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
+            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt";
+
         private readonly AppPaths _paths;
 
         public InvoiceRepository(AppPaths paths)
@@ -126,14 +135,16 @@ namespace MohitRkMotors.Billing.Core.Data
                             CustomerAddressSnapshot, CustomerGstinSnapshot,
                             VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
                             Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
-                            TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                            TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
+                            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt
                         ) VALUES (
                             @num, @date, @cid,
                             @cname, @cphone, @nphone,
                             @caddr, @cgstin,
                             @veh, @nveh, @vehName, @kms,
                             @sub, @discTot, @invDiscPct, @invDiscAmt, @paidSvc,
-                            @taxTot, @grandTot, @paid, @bal, @pmode, @notes, @billType, @status, @now, @now
+                            @taxTot, @grandTot, @paid, @bal, @pmode, @notes,
+                            @pos, @interState, @billType, @status, @now, @now
                         );
                         SELECT last_insert_rowid();", conn, tx))
                     {
@@ -160,6 +171,8 @@ namespace MohitRkMotors.Billing.Core.Data
                         cmd.Parameters.AddWithValue("@bal", Convert.ToDouble(invoice.BalanceDue, CultureInfo.InvariantCulture));
                         cmd.Parameters.AddWithValue("@pmode", string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode);
                         cmd.Parameters.AddWithValue("@notes", (invoice.Notes ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@pos", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply.Trim());
+                        cmd.Parameters.AddWithValue("@interState", invoice.IsInterState ? 1 : 0);
                         cmd.Parameters.AddWithValue("@billType", (int)invoice.BillType);
                         cmd.Parameters.AddWithValue("@status", (int)invoice.Status);
                         cmd.Parameters.AddWithValue("@now", nowUtc);
@@ -169,11 +182,11 @@ namespace MohitRkMotors.Billing.Core.Data
 
                     using (var itemCmd = new SQLiteCommand(@"
                         INSERT INTO InvoiceItems (
-                            InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot,
+                            InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
                             Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
                             TaxRate, TaxAmount, LineTotal
                         ) VALUES (
-                            @invId, @itemId, @code, @desc,
+                            @invId, @itemId, @code, @desc, @hsn,
                             @qty, @unit, @price, @discPct, @discAmt,
                             @taxRate, @taxAmt, @lineTot
                         );
@@ -186,6 +199,7 @@ namespace MohitRkMotors.Billing.Core.Data
                             itemCmd.Parameters.AddWithValue("@itemId", line.ItemId.HasValue ? (object)line.ItemId.Value : DBNull.Value);
                             itemCmd.Parameters.AddWithValue("@code", (line.ItemCodeSnapshot ?? string.Empty).Trim());
                             itemCmd.Parameters.AddWithValue("@desc", (line.DescriptionSnapshot ?? string.Empty).Trim());
+                            itemCmd.Parameters.AddWithValue("@hsn", (line.HsnSacSnapshot ?? string.Empty).Trim());
                             itemCmd.Parameters.AddWithValue("@qty", Convert.ToDouble(line.Quantity, CultureInfo.InvariantCulture));
                             itemCmd.Parameters.AddWithValue("@unit", string.IsNullOrWhiteSpace(line.Unit) ? "Pcs" : line.Unit.Trim());
                             itemCmd.Parameters.AddWithValue("@price", Convert.ToDouble(line.UnitPrice, CultureInfo.InvariantCulture));
@@ -249,13 +263,8 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 Invoice invoice = null;
-                using (var cmd = new SQLiteCommand(@"
-                    SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
-                           CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
-                           CustomerAddressSnapshot, CustomerGstinSnapshot,
-                           VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
-                           Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
-                           TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                using (var cmd = new SQLiteCommand($@"
+                    SELECT {InvoiceSelectColumns}
                     FROM Invoices
                     WHERE InvoiceId = @id;", conn))
                 {
@@ -272,7 +281,7 @@ namespace MohitRkMotors.Billing.Core.Data
                 if (invoice == null) return null;
 
                 using (var cmd = new SQLiteCommand(@"
-                    SELECT InvoiceItemId, InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot,
+                    SELECT InvoiceItemId, InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
                            Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
                            TaxRate, TaxAmount, LineTotal
                     FROM InvoiceItems
@@ -291,14 +300,15 @@ namespace MohitRkMotors.Billing.Core.Data
                                 ItemId = r.IsDBNull(2) ? (long?)null : r.GetInt64(2),
                                 ItemCodeSnapshot = r.GetString(3),
                                 DescriptionSnapshot = r.GetString(4),
-                                Quantity = Convert.ToDecimal(r.GetDouble(5), CultureInfo.InvariantCulture),
-                                Unit = r.GetString(6),
-                                UnitPrice = Convert.ToDecimal(r.GetDouble(7), CultureInfo.InvariantCulture),
-                                DiscountPercent = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
-                                DiscountAmount = Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
-                                TaxRate = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
-                                TaxAmount = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
-                                LineTotal = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture)
+                                HsnSacSnapshot = r.GetString(5),
+                                Quantity = Convert.ToDecimal(r.GetDouble(6), CultureInfo.InvariantCulture),
+                                Unit = r.GetString(7),
+                                UnitPrice = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
+                                DiscountPercent = Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
+                                DiscountAmount = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
+                                TaxRate = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
+                                TaxAmount = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture),
+                                LineTotal = Convert.ToDecimal(r.GetDouble(13), CultureInfo.InvariantCulture)
                             });
                         }
                     }
@@ -315,7 +325,8 @@ namespace MohitRkMotors.Billing.Core.Data
             DateTime? toDate,
             PaymentStatusFilter paymentFilter = PaymentStatusFilter.All,
             int page = 1,
-            int pageSize = 50)
+            int pageSize = 50,
+            BillTypeFilter billTypeFilter = BillTypeFilter.All)
         {
             if (page < 1) page = 1;
             if (pageSize < 1) pageSize = 50;
@@ -343,6 +354,20 @@ namespace MohitRkMotors.Billing.Core.Data
                     break;
                 default:
                     paymentClause = string.Empty;
+                    break;
+            }
+
+            string billTypeClause;
+            switch (billTypeFilter)
+            {
+                case BillTypeFilter.EstimateOnly:
+                    billTypeClause = "AND BillType = 0";
+                    break;
+                case BillTypeFilter.GstInvoiceOnly:
+                    billTypeClause = "AND BillType = 1";
+                    break;
+                default:
+                    billTypeClause = string.Empty;
                     break;
             }
 
@@ -387,6 +412,7 @@ namespace MohitRkMotors.Billing.Core.Data
                     WHERE (@from IS NULL OR InvoiceDate >= @from)
                       AND (@to IS NULL OR InvoiceDate <= @to)
                       {paymentClause}
+                      {billTypeClause}
                       {queryClause};", conn))
                 {
                     BindSearchAndFilterParams(countCmd, fromStr, toStr, trimmed, normPhone, normVehicle);
@@ -394,16 +420,12 @@ namespace MohitRkMotors.Billing.Core.Data
                 }
 
                 using (var cmd = new SQLiteCommand($@"
-                    SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
-                           CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
-                           CustomerAddressSnapshot, CustomerGstinSnapshot,
-                           VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
-                           Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
-                           TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                    SELECT {InvoiceSelectColumns}
                     FROM Invoices
                     WHERE (@from IS NULL OR InvoiceDate >= @from)
                       AND (@to IS NULL OR InvoiceDate <= @to)
                       {paymentClause}
+                      {billTypeClause}
                       {queryClause}
                     ORDER BY InvoiceDate DESC, InvoiceId DESC
                     LIMIT @limit OFFSET @offset;", conn))
@@ -479,12 +501,7 @@ namespace MohitRkMotors.Billing.Core.Data
                 }
 
                 using (var cmd = new SQLiteCommand($@"
-                    SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
-                           CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
-                           CustomerAddressSnapshot, CustomerGstinSnapshot,
-                           VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
-                           Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
-                           TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                    SELECT {InvoiceSelectColumns}
                     FROM Invoices
                     WHERE (@from IS NULL OR InvoiceDate >= @from)
                       AND (@to IS NULL OR InvoiceDate <= @to)
@@ -549,12 +566,7 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 using (var cmd = new SQLiteCommand($@"
-                    SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
-                           CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
-                           CustomerAddressSnapshot, CustomerGstinSnapshot,
-                           VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
-                           Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
-                           TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                    SELECT {InvoiceSelectColumns}
                     FROM Invoices
                     WHERE {whereClause}
                     ORDER BY InvoiceDate DESC, InvoiceId DESC
@@ -841,16 +853,18 @@ namespace MohitRkMotors.Billing.Core.Data
                 }
             }
 
+            var isGstCust = invoice.BillType == BillType.TaxInvoice && !string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot);
             using (var insertCmd = new SQLiteCommand(@"
-                INSERT INTO Customers (Name, Phone, NormalizedPhone, Address, GSTIN, CreatedAt)
-                VALUES (@name, @phone, @nphone, @addr, @gstin, @now);
+                INSERT INTO Customers (Name, Phone, NormalizedPhone, Address, GSTIN, IsGstCustomer, CreatedAt)
+                VALUES (@name, @phone, @nphone, @addr, @gstin, @isGst, @now);
                 SELECT last_insert_rowid();", conn, tx))
             {
                 insertCmd.Parameters.AddWithValue("@name", invoice.CustomerNameSnapshot.Trim());
                 insertCmd.Parameters.AddWithValue("@phone", (invoice.CustomerPhoneSnapshot ?? string.Empty).Trim());
                 insertCmd.Parameters.AddWithValue("@nphone", normPhone);
                 insertCmd.Parameters.AddWithValue("@addr", (invoice.CustomerAddressSnapshot ?? string.Empty).Trim());
-                insertCmd.Parameters.AddWithValue("@gstin", string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot) ? (object)DBNull.Value : invoice.CustomerGstinSnapshot.Trim().ToUpperInvariant());
+                insertCmd.Parameters.AddWithValue("@gstin", isGstCust ? (object)invoice.CustomerGstinSnapshot.Trim().ToUpperInvariant() : DBNull.Value);
+                insertCmd.Parameters.AddWithValue("@isGst", isGstCust ? 1 : 0);
                 insertCmd.Parameters.AddWithValue("@now", nowUtc);
                 return Convert.ToInt64(insertCmd.ExecuteScalar());
             }
@@ -940,10 +954,12 @@ namespace MohitRkMotors.Billing.Core.Data
                 BalanceDue = Convert.ToDecimal(r.GetDouble(21), CultureInfo.InvariantCulture),
                 PaymentMode = r.GetString(22),
                 Notes = r.GetString(23),
-                BillType = (BillType)r.GetInt32(24),
-                Status = (InvoiceStatus)r.GetInt32(25),
-                CreatedAt = DateTime.Parse(r.GetString(26), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                UpdatedAt = DateTime.Parse(r.GetString(27), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+                PlaceOfSupply = r.GetString(24),
+                IsInterState = r.GetInt32(25) == 1,
+                BillType = (BillType)r.GetInt32(26),
+                Status = (InvoiceStatus)r.GetInt32(27),
+                CreatedAt = DateTime.Parse(r.GetString(28), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UpdatedAt = DateTime.Parse(r.GetString(29), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             };
         }
     }

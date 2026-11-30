@@ -53,6 +53,9 @@ namespace MohitRkMotors.Billing.App.Views
             var payTag = (PaymentFilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
             Enum.TryParse<PaymentStatusFilter>(payTag, out var payFilter);
 
+            var varTag = (BillVariantFilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+            Enum.TryParse<BillTypeFilter>(varTag, out var billVariantFilter);
+
             var result = _ctx.InvoiceRepo.SearchAndFilter(
                 query,
                 searchType,
@@ -60,7 +63,8 @@ namespace MohitRkMotors.Billing.App.Views
                 ToDatePicker.SelectedDate,
                 payFilter,
                 _page,
-                PageSize);
+                PageSize,
+                billVariantFilter);
 
             BillsGrid.ItemsSource = result.Items;
             _totalCount = result.TotalCount;
@@ -176,6 +180,7 @@ namespace MohitRkMotors.Billing.App.Views
             FromDatePicker.SelectedDate = null;
             ToDatePicker.SelectedDate = null;
             PaymentFilterCombo.SelectedIndex = 0;
+            BillVariantFilterCombo.SelectedIndex = 0;
             SuggestionsPopup.IsOpen = false;
             _page = 1;
             LoadBills(showSuggestions: false);

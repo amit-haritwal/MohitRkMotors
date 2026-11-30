@@ -94,7 +94,7 @@
                     </DataGrid.Columns>
                 </DataGrid>
             </TabItem>
-            <TabItem Header="GST Tax Slab Summary">
+            <TabItem Header="GST Tax Slab Summary (GST Invoices Only)">
                 <DataGrid x:Name="TaxGrid" IsReadOnly="True" Margin="4">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="GST Rate %" Binding="{Binding TaxRate, StringFormat=0.##}" Width="0.8*" />

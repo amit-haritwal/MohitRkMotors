@@ -38,6 +38,7 @@ namespace MohitRkMotors.Billing.App.Views
             BarcodeBox.Text = string.Empty;
             QrBox.Text = string.Empty;
             UnitBox.Text = "Pcs";
+            HsnSacBox.Text = string.Empty;
             PriceBox.Text = "0.00";
             TaxBox.Text = _ctx.Settings.DefaultTaxRate.ToString("0.##", CultureInfo.InvariantCulture);
             StockBox.Text = string.Empty;
@@ -65,6 +66,7 @@ namespace MohitRkMotors.Billing.App.Views
             BarcodeBox.Text = selected.BarcodeValue ?? string.Empty;
             QrBox.Text = selected.QRValue ?? string.Empty;
             UnitBox.Text = selected.Unit;
+            HsnSacBox.Text = selected.HsnSacCode ?? string.Empty;
             PriceBox.Text = selected.SellingPrice.ToString("0.00", CultureInfo.InvariantCulture);
             TaxBox.Text = selected.TaxRate.ToString("0.##", CultureInfo.InvariantCulture);
             StockBox.Text = selected.StockQuantity?.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty;
@@ -116,6 +118,7 @@ namespace MohitRkMotors.Billing.App.Views
                 _editingItem.BarcodeValue = BarcodeBox.Text?.Trim();
                 _editingItem.QRValue = QrBox.Text?.Trim();
                 _editingItem.Unit = UnitBox.Text?.Trim();
+                _editingItem.HsnSacCode = HsnSacBox.Text?.Trim() ?? string.Empty;
                 _editingItem.SellingPrice = price;
                 _editingItem.TaxRate = tax;
                 _editingItem.StockQuantity = stock;

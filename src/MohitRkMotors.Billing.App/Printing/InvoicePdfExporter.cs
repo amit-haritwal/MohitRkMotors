@@ -80,9 +80,10 @@ namespace MohitRkMotors.Billing.App.Printing
                 y += 11;
             }
 
-            if (!isEstimate && !string.IsNullOrWhiteSpace(settings.GSTIN))
+            if (!isEstimate)
             {
-                gfx.DrawString($"GSTIN: {settings.GSTIN}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopCenter);
+                var pos = string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply;
+                gfx.DrawString($"GSTIN: {settings.GSTIN}  |  Place of Supply: {pos}  |  Reverse Charge: No", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopCenter);
                 y += 11;
             }
 
@@ -180,18 +181,20 @@ namespace MohitRkMotors.Billing.App.Printing
             }
             else
             {
-                var cIdx = 20.0;
-                var cQty = 34.0;
-                var cRate = 48.0;
-                var cDisc = 36.0;
-                var cTax = 36.0;
-                var cTot = 56.0;
-                var cDesc = innerW - (cIdx + cQty + cRate + cDisc + cTax + cTot);
+                var cIdx = 18.0;
+                var cHsn = 38.0;
+                var cQty = 30.0;
+                var cRate = 44.0;
+                var cDisc = 32.0;
+                var cTax = 32.0;
+                var cTot = 52.0;
+                var cDesc = innerW - (cIdx + cHsn + cQty + cRate + cDisc + cTax + cTot);
 
                 gfx.DrawRectangle(XPens.Black, new XSolidBrush(XColor.FromArgb(243, 244, 246)), xLeft, y, innerW, rowH);
                 var x = xLeft;
                 gfx.DrawString("#", fontBold, XBrushes.Black, new XRect(x, y + 2, cIdx, rowH), XStringFormats.TopCenter); x += cIdx;
                 gfx.DrawString("Particular's", fontBold, XBrushes.Black, new XRect(x + 3, y + 2, cDesc, rowH), XStringFormats.TopLeft); x += cDesc;
+                gfx.DrawString("HSN", fontBold, XBrushes.Black, new XRect(x, y + 2, cHsn, rowH), XStringFormats.TopCenter); x += cHsn;
                 gfx.DrawString("Qty", fontBold, XBrushes.Black, new XRect(x, y + 2, cQty - 2, rowH), XStringFormats.TopRight); x += cQty;
                 gfx.DrawString("Rate", fontBold, XBrushes.Black, new XRect(x, y + 2, cRate - 2, rowH), XStringFormats.TopRight); x += cRate;
                 gfx.DrawString("Disc", fontBold, XBrushes.Black, new XRect(x, y + 2, cDisc - 2, rowH), XStringFormats.TopRight); x += cDisc;
@@ -205,7 +208,8 @@ namespace MohitRkMotors.Billing.App.Printing
                     gfx.DrawRectangle(XPens.Black, xLeft, y, innerW, rowH);
                     x = xLeft;
                     gfx.DrawString((i + 1).ToString(), fontBody, XBrushes.Black, new XRect(x, y + 2, cIdx, rowH), XStringFormats.TopCenter); x += cIdx;
-                    gfx.DrawString(Truncate(item.DescriptionSnapshot, 36), fontBody, XBrushes.Black, new XRect(x + 3, y + 2, cDesc, rowH), XStringFormats.TopLeft); x += cDesc;
+                    gfx.DrawString(Truncate(item.DescriptionSnapshot, 30), fontBody, XBrushes.Black, new XRect(x + 3, y + 2, cDesc, rowH), XStringFormats.TopLeft); x += cDesc;
+                    gfx.DrawString(string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : Truncate(item.HsnSacSnapshot, 8), fontBody, XBrushes.Black, new XRect(x, y + 2, cHsn, rowH), XStringFormats.TopCenter); x += cHsn;
                     gfx.DrawString($"{item.Quantity:0.##}", fontBody, XBrushes.Black, new XRect(x, y + 2, cQty - 2, rowH), XStringFormats.TopRight); x += cQty;
                     gfx.DrawString($"{item.UnitPrice:0.00}", fontBody, XBrushes.Black, new XRect(x, y + 2, cRate - 2, rowH), XStringFormats.TopRight); x += cRate;
                     gfx.DrawString(item.DiscountAmount > 0 ? $"{item.DiscountAmount:0.00}" : "-", fontBody, XBrushes.Black, new XRect(x, y + 2, cDisc - 2, rowH), XStringFormats.TopRight); x += cDisc;
@@ -216,15 +220,24 @@ namespace MohitRkMotors.Billing.App.Printing
 
                 y += 6;
                 var cur = string.Equals(settings.CurrencySymbol, "₹") ? "Rs. " : settings.CurrencySymbol;
-                gfx.DrawString($"Subtotal: {cur}{invoice.Subtotal:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
+                gfx.DrawString($"Taxable / Subtotal: {cur}{invoice.Subtotal:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
                 if (invoice.DiscountTotal > 0)
                 {
                     gfx.DrawString($"Discount: -{cur}{invoice.DiscountTotal:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
                 }
-                gfx.DrawString($"CGST + SGST (Total Tax): {cur}{invoice.TaxTotal:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
+                if (invoice.IsInterState)
+                {
+                    gfx.DrawString($"IGST Total: {cur}{invoice.TaxTotal:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
+                }
+                else
+                {
+                    var cgst = Math.Round(invoice.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero);
+                    var sgst = invoice.TaxTotal - cgst;
+                    gfx.DrawString($"CGST: {cur}{cgst:0.00}   |   SGST: {cur}{sgst:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
+                }
                 if (invoice.PaidServiceAmount > 0)
                 {
-                    gfx.DrawString($"Paid Service: {cur}{invoice.PaidServiceAmount:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
+                    gfx.DrawString($"Paid Service (SAC {settings.DefaultServiceSacCode}): {cur}{invoice.PaidServiceAmount:0.00}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight); y += 11;
                 }
                 gfx.DrawString($"Grand Total: {cur}{invoice.GrandTotal:0.00}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 14), XStringFormats.TopRight); y += 14;
                 gfx.DrawString($"Amount in Words: {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopLeft);

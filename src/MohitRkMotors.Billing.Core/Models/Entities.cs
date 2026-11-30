@@ -53,6 +53,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public string NormalizedPhone { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public string GSTIN { get; set; }
+        public bool IsGstCustomer { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -73,6 +74,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public string BarcodeValue { get; set; }
         public string QRValue { get; set; }
         public string Unit { get; set; } = "Pcs";
+        public string HsnSacCode { get; set; } = string.Empty;
         public decimal SellingPrice { get; set; }
         public decimal TaxRate { get; set; }
         public decimal? StockQuantity { get; set; }
@@ -109,6 +111,8 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal BalanceDue { get; set; }
         public string PaymentMode { get; set; } = "Cash";
         public string Notes { get; set; } = string.Empty;
+        public string PlaceOfSupply { get; set; } = "08-Rajasthan";
+        public bool IsInterState { get; set; } = false;
         public BillType BillType { get; set; } = BillType.Estimate;
         public InvoiceStatus Status { get; set; } = InvoiceStatus.Final;
         public DateTime CreatedAt { get; set; }
@@ -123,6 +127,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public long? ItemId { get; set; }
         public string ItemCodeSnapshot { get; set; } = string.Empty;
         public string DescriptionSnapshot { get; set; } = string.Empty;
+        public string HsnSacSnapshot { get; set; } = string.Empty;
         public decimal Quantity { get; set; }
         public string Unit { get; set; } = "Pcs";
         public decimal UnitPrice { get; set; }
@@ -159,6 +164,8 @@ namespace MohitRkMotors.Billing.Core.Models
         public string Phone { get; set; } = "9983335443, 9672985443";
         public string Email { get; set; } = string.Empty;
         public string GSTIN { get; set; } = string.Empty;
+        public string BusinessStateCodeAndName { get; set; } = "08-Rajasthan";
+        public string DefaultServiceSacCode { get; set; } = "9987";
         public string LogoPath { get; set; } = string.Empty;
         public string InvoicePrefix { get; set; } = string.Empty;
         public int NextInvoiceSequence { get; set; } = 11562;
@@ -176,7 +183,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public string DateFormat { get; set; } = "dd-MM-yyyy";
         public TaxMode TaxMode { get; set; } = TaxMode.Exclusive;
         public DiscountStage DiscountStage { get; set; } = DiscountStage.BeforeTax;
-        public decimal DefaultTaxRate { get; set; } = 0m;
+        public decimal DefaultTaxRate { get; set; } = 18m;
         public bool RoundGrandTotalToNearestRupee { get; set; } = false;
         public PaperSizeOption PaperSize { get; set; } = PaperSizeOption.A5;
         public string DefaultPrinter { get; set; } = string.Empty;

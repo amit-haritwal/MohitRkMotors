@@ -173,5 +173,98 @@ namespace MohitRkMotors.Billing.Tests
             var secondSameDay = backupService.RunAutoBackupIfDue(settings);
             Assert.IsNull(secondSameDay);
         }
+
+        [TestMethod]
+        public void ProfileAutocompleteAndKachhaVsGstSeparation_WorkAsExpected()
+        {
+            var settings = _settingsRepo.Load();
+            var customerRepo = new CustomerRepository(_paths);
+
+            // 1. Kachha / Estimate bill for Amit
+            var kachha = new Invoice
+            {
+                InvoiceDate = DateTime.Today,
+                BillType = BillType.Estimate,
+                CustomerNameSnapshot = "Amit",
+                CustomerPhoneSnapshot = "9829012345",
+                VehicleNumberSnapshot = "RJ14AB1234",
+                VehicleNameSnapshot = "Swift"
+            };
+            kachha.Items.Add(new InvoiceItem
+            {
+                DescriptionSnapshot = "Bumper Repair",
+                Quantity = 1m,
+                UnitPrice = 1000m,
+                TaxRate = 0m
+            });
+            InvoiceCalculator.CalculateInvoice(kachha, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(kachha, settings);
+
+            // 2. Later bill for same vehicle with a changed phone number
+            var second = new Invoice
+            {
+                InvoiceDate = DateTime.Today,
+                BillType = BillType.Estimate,
+                CustomerNameSnapshot = "Amit Kumar",
+                CustomerPhoneSnapshot = "9999988888",
+                VehicleNumberSnapshot = "RJ14AB1234",
+                VehicleNameSnapshot = "Swift"
+            };
+            second.Items.Add(new InvoiceItem
+            {
+                DescriptionSnapshot = "Service",
+                Quantity = 1m,
+                UnitPrice = 500m,
+                TaxRate = 0m
+            });
+            InvoiceCalculator.CalculateInvoice(second, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(second, settings);
+
+            // 3. GST Tax Invoice for a GST-registered customer
+            var gstInv = new Invoice
+            {
+                InvoiceDate = DateTime.Today,
+                BillType = BillType.TaxInvoice,
+                CustomerNameSnapshot = "Jaipur Fleet Pvt Ltd",
+                CustomerPhoneSnapshot = "9829055555",
+                CustomerGstinSnapshot = "08AAACP1234A1Z5",
+                PlaceOfSupply = "08-Rajasthan",
+                VehicleNumberSnapshot = "RJ14CC9999"
+            };
+            gstInv.Items.Add(new InvoiceItem
+            {
+                DescriptionSnapshot = "Clutch Set",
+                HsnSacSnapshot = "8708",
+                Quantity = 1m,
+                UnitPrice = 2000m,
+                TaxRate = 18m
+            });
+            InvoiceCalculator.CalculateInvoice(gstInv, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(gstInv, settings);
+
+            // Autocomplete lookups by Name, Phone, and Vehicle
+            var byName = customerRepo.LookupProfiles("Amit", "Name");
+            Assert.AreEqual(2, byName.Count);
+
+            var byPhone = customerRepo.LookupProfiles("98290123", "Phone");
+            Assert.AreEqual(1, byPhone.Count);
+            Assert.AreEqual("Amit", byPhone[0].Name);
+
+            var byVeh = customerRepo.LookupProfiles("RJ14AB", "Vehicle");
+            Assert.AreEqual(2, byVeh.Count);
+            Assert.AreEqual("9999988888", byVeh[0].Phone); // most recent appears first
+
+            // Kachha customers vs GST customers separation
+            Assert.AreEqual(2, customerRepo.Search(null, CustomerTypeFilter.NonGstOnly).Count);
+            Assert.AreEqual(1, customerRepo.Search(null, CustomerTypeFilter.GstOnly).Count);
+
+            // GST Tax Slab Summary must ONLY contain GST Tax Invoice (1 row at 18%), NEVER Kachha bills
+            var report = _reportService.GenerateSalesReport(DateTime.Today.AddDays(-1), DateTime.Today);
+            Assert.AreEqual(2, report.EstimateCount);
+            Assert.AreEqual(1, report.TaxInvoiceCount);
+            Assert.AreEqual(1, report.TaxBreakdown.Count);
+            Assert.AreEqual(18m, report.TaxBreakdown[0].TaxRate);
+            Assert.AreEqual(360m, report.TaxBreakdown[0].TotalTax);
+        }
     }
 }

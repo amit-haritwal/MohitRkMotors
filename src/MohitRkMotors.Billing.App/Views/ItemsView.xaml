@@ -39,9 +39,10 @@
             <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="8">
                 <DataGrid x:Name="ItemsGrid" IsReadOnly="True" SelectionChanged="ItemsGrid_SelectionChanged">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Code / SKU" Binding="{Binding ItemCode}" Width="0.9*" />
-                        <DataGridTextColumn Header="Item Name" Binding="{Binding Name}" Width="1.7*" />
-                        <DataGridTextColumn Header="Barcode" Binding="{Binding BarcodeValue}" Width="1.0*" />
+                        <DataGridTextColumn Header="Code / SKU" Binding="{Binding ItemCode}" Width="0.85*" />
+                        <DataGridTextColumn Header="Item Name" Binding="{Binding Name}" Width="1.6*" />
+                        <DataGridTextColumn Header="HSN/SAC" Binding="{Binding HsnSacCode}" Width="0.7*" />
+                        <DataGridTextColumn Header="Barcode" Binding="{Binding BarcodeValue}" Width="0.9*" />
                         <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="0.55*" />
                         <DataGridTextColumn Header="Price" Binding="{Binding SellingPrice, StringFormat=0.00}" Width="0.75*" />
                         <DataGridTextColumn Header="Tax %" Binding="{Binding TaxRate, StringFormat=0.##}" Width="0.55*" />
@@ -71,7 +72,9 @@
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
@@ -79,6 +82,10 @@
                                 <TextBox x:Name="UnitBox" Text="Pcs" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
+                                <TextBlock Text="HSN / SAC" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="HsnSacBox" ToolTip="e.g. 8708 for parts, 9987 for service" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
                                 <TextBlock Text="Selling Price *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                 <TextBox x:Name="PriceBox" Text="0.00" />
                             </StackPanel>

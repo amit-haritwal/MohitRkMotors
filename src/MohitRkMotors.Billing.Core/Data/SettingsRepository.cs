@@ -58,6 +58,8 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.Phone = GetString(dict, nameof(settings.Phone), settings.Phone);
             settings.Email = GetString(dict, nameof(settings.Email), settings.Email);
             settings.GSTIN = GetString(dict, nameof(settings.GSTIN), settings.GSTIN);
+            settings.BusinessStateCodeAndName = GetString(dict, nameof(settings.BusinessStateCodeAndName), settings.BusinessStateCodeAndName);
+            settings.DefaultServiceSacCode = GetString(dict, nameof(settings.DefaultServiceSacCode), settings.DefaultServiceSacCode);
             settings.LogoPath = GetString(dict, nameof(settings.LogoPath), settings.LogoPath);
             settings.InvoicePrefix = GetString(dict, nameof(settings.InvoicePrefix), settings.InvoicePrefix);
             settings.NextInvoiceSequence = GetInt(dict, nameof(settings.NextInvoiceSequence), settings.NextInvoiceSequence);
@@ -111,6 +113,8 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.Phone)] = settings.Phone ?? string.Empty,
                 [nameof(settings.Email)] = settings.Email ?? string.Empty,
                 [nameof(settings.GSTIN)] = settings.GSTIN ?? string.Empty,
+                [nameof(settings.BusinessStateCodeAndName)] = string.IsNullOrWhiteSpace(settings.BusinessStateCodeAndName) ? "08-Rajasthan" : settings.BusinessStateCodeAndName.Trim(),
+                [nameof(settings.DefaultServiceSacCode)] = string.IsNullOrWhiteSpace(settings.DefaultServiceSacCode) ? "9987" : settings.DefaultServiceSacCode.Trim(),
                 [nameof(settings.LogoPath)] = settings.LogoPath ?? string.Empty,
                 [nameof(settings.InvoicePrefix)] = settings.InvoicePrefix == null ? string.Empty : settings.InvoicePrefix.Trim(),
                 [nameof(settings.NextInvoiceSequence)] = Math.Max(1, settings.NextInvoiceSequence).ToString(CultureInfo.InvariantCulture),

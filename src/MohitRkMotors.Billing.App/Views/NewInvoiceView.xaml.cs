@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using MohitRkMotors.Billing.App.Infrastructure;
 using MohitRkMotors.Billing.App.Printing;
@@ -19,6 +20,7 @@ namespace MohitRkMotors.Billing.App.Views
     {
         private string _itemCodeSnapshot = string.Empty;
         private string _descriptionSnapshot = string.Empty;
+        private string _hsnSacSnapshot = string.Empty;
         private decimal _quantity = 1m;
         private string _unit = "Pcs";
         private decimal _unitPrice;
@@ -40,6 +42,12 @@ namespace MohitRkMotors.Billing.App.Views
         {
             get => _descriptionSnapshot;
             set => SetProperty(ref _descriptionSnapshot, value);
+        }
+
+        public string HsnSacSnapshot
+        {
+            get => _hsnSacSnapshot;
+            set => SetProperty(ref _hsnSacSnapshot, value);
         }
 
         public decimal Quantity
@@ -99,6 +107,7 @@ namespace MohitRkMotors.Billing.App.Views
         private readonly bool _isUiReady;
         private bool _isRecalculating;
         private bool _isAddingFromPicker;
+        private bool _isFillingProfile;
         private bool _isSaved;
 
         public NewInvoiceView(AppContextService ctx, MainWindow shell)
@@ -120,6 +129,7 @@ namespace MohitRkMotors.Billing.App.Views
             InvoiceDatePicker.SelectedDate = DateTime.Today;
             BillTypeCombo.SelectedIndex = _ctx.Settings.DefaultBillType == BillType.TaxInvoice ? 1 : 0;
             InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, DateTime.Today, GetSelectedBillType());
+            PlaceOfSupplyBox.Text = _ctx.Settings.BusinessStateCodeAndName;
             PaymentPanel.Visibility = _ctx.Settings.EnablePaymentTracking ? Visibility.Visible : Visibility.Collapsed;
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
@@ -147,7 +157,7 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void ApplyBillVariantVisibility()
         {
-            if (TaxLabelText == null || TaxTotalText == null || TaxColumn == null || CustomerGstinPanel == null)
+            if (TaxLabelText == null || TaxTotalText == null || TaxColumn == null || HsnColumn == null || GstCustomerFieldsPanel == null)
                 return;
 
             var isGst = GetSelectedBillType() == BillType.TaxInvoice;
@@ -155,8 +165,151 @@ namespace MohitRkMotors.Billing.App.Views
             TaxLabelText.Visibility = vis;
             TaxTotalText.Visibility = vis;
             TaxColumn.Visibility = vis;
-            CustomerGstinPanel.Visibility = vis;
+            HsnColumn.Visibility = vis;
+            GstCustomerFieldsPanel.Visibility = vis;
         }
+
+        // --- Live Autocomplete for Customer Name, Phone, and Vehicle Number ---
+
+        private void ProfileField_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_isUiReady || _isFillingProfile) return;
+
+            var tb = sender as TextBox;
+            if (tb == null) return;
+
+            GetPopupAndFieldType(tb, out var popup, out var list, out var fieldType);
+            if (popup == null || list == null) return;
+
+            var text = tb.Text?.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                popup.IsOpen = false;
+                return;
+            }
+
+            var matches = _ctx.CustomerRepo.LookupProfiles(text, fieldType, limit: 8);
+            if (matches.Count > 0)
+            {
+                list.ItemsSource = matches;
+                popup.IsOpen = true;
+            }
+            else
+            {
+                popup.IsOpen = false;
+            }
+        }
+
+        private void ProfileBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            var tb = sender as TextBox;
+            GetPopupAndFieldType(tb, out var popup, out var list, out _);
+            if (popup == null || list == null) return;
+
+            if (e.Key == Key.Down && popup.IsOpen && list.Items.Count > 0)
+            {
+                list.SelectedIndex = 0;
+                list.Focus();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && popup.IsOpen)
+            {
+                popup.IsOpen = false;
+                e.Handled = true;
+            }
+        }
+
+        private void ProfileBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            var tb = sender as TextBox;
+            GetPopupAndFieldType(tb, out var popup, out var list, out _);
+            if (popup == null || list == null) return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!list.IsKeyboardFocusWithin && !tb.IsKeyboardFocusWithin)
+                    popup.IsOpen = false;
+            }));
+        }
+
+        private void SuggestList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is ListBox lb && lb.SelectedItem is CustomerVehicleProfile profile)
+            {
+                ApplySelectedProfile(profile);
+            }
+        }
+
+        private void SuggestList_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && sender is ListBox lb && lb.SelectedItem is CustomerVehicleProfile profile)
+            {
+                ApplySelectedProfile(profile);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                CloseAllProfilePopups();
+                e.Handled = true;
+            }
+        }
+
+        private void ApplySelectedProfile(CustomerVehicleProfile profile)
+        {
+            _isFillingProfile = true;
+            try
+            {
+                CustomerNameBox.Text = profile.Name ?? string.Empty;
+                PhoneBox.Text = profile.Phone ?? string.Empty;
+                VehicleBox.Text = profile.VehicleNumber ?? string.Empty;
+                VehicleNameBox.Text = profile.VehicleName ?? string.Empty;
+                AddressBox.Text = profile.Address ?? string.Empty;
+                CustomerGstinBox.Text = profile.GSTIN ?? string.Empty;
+                CloseAllProfilePopups();
+                ScanFeedbackText.Text = $"Loaded previous details for '{profile.Name}'. You can edit phone/name anytime.";
+            }
+            finally
+            {
+                _isFillingProfile = false;
+            }
+        }
+
+        private void CloseAllProfilePopups()
+        {
+            if (NameSuggestPopup != null) NameSuggestPopup.IsOpen = false;
+            if (PhoneSuggestPopup != null) PhoneSuggestPopup.IsOpen = false;
+            if (VehicleSuggestPopup != null) VehicleSuggestPopup.IsOpen = false;
+        }
+
+        private void GetPopupAndFieldType(TextBox tb, out Popup popup, out ListBox list, out string fieldType)
+        {
+            if (tb == CustomerNameBox)
+            {
+                popup = NameSuggestPopup;
+                list = NameSuggestList;
+                fieldType = "Name";
+            }
+            else if (tb == PhoneBox)
+            {
+                popup = PhoneSuggestPopup;
+                list = PhoneSuggestList;
+                fieldType = "Phone";
+            }
+            else if (tb == VehicleBox)
+            {
+                popup = VehicleSuggestPopup;
+                list = VehicleSuggestList;
+                fieldType = "Vehicle";
+            }
+            else
+            {
+                popup = null;
+                list = null;
+                fieldType = "Name";
+            }
+        }
+
+        // --- Item Scan & Auto-Add Picker ---
 
         private void ScanInputBox_KeyDown(object sender, KeyEventArgs e)
         {
@@ -188,6 +341,7 @@ namespace MohitRkMotors.Billing.App.Views
                     {
                         ItemCodeSnapshot = scanned,
                         DescriptionSnapshot = scanned,
+                        HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
                         Quantity = 1m,
                         Unit = "Pcs",
                         UnitPrice = 0m,
@@ -247,11 +401,11 @@ namespace MohitRkMotors.Billing.App.Views
             }
             else
             {
-                // Add typed text directly as a service/item row so operator can immediately enter price
                 AddLineInternal(new EditableInvoiceLine
                 {
                     ItemCodeSnapshot = string.Empty,
                     DescriptionSnapshot = typed,
+                    HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
                     Quantity = 1m,
                     Unit = "Pcs",
                     UnitPrice = 0m,
@@ -277,6 +431,7 @@ namespace MohitRkMotors.Billing.App.Views
                     ItemId = item.ItemId,
                     ItemCodeSnapshot = item.ItemCode,
                     DescriptionSnapshot = item.Name,
+                    HsnSacSnapshot = string.IsNullOrWhiteSpace(item.HsnSacCode) ? _ctx.Settings.DefaultServiceSacCode : item.HsnSacCode,
                     Quantity = 1m,
                     Unit = item.Unit,
                     UnitPrice = item.SellingPrice,
@@ -293,6 +448,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 ItemCodeSnapshot = string.Empty,
                 DescriptionSnapshot = string.Empty,
+                HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
                 Quantity = 1m,
                 Unit = "Pcs",
                 UnitPrice = 0m,
@@ -361,6 +517,10 @@ namespace MohitRkMotors.Billing.App.Views
                 VehicleNameSnapshot = VehicleNameBox.Text?.Trim() ?? string.Empty,
                 CustomerAddressSnapshot = AddressBox.Text?.Trim() ?? string.Empty,
                 CustomerGstinSnapshot = billType == BillType.TaxInvoice ? (CustomerGstinBox.Text?.Trim() ?? string.Empty) : string.Empty,
+                PlaceOfSupply = billType == BillType.TaxInvoice
+                    ? (string.IsNullOrWhiteSpace(PlaceOfSupplyBox.Text) ? _ctx.Settings.BusinessStateCodeAndName : PlaceOfSupplyBox.Text.Trim())
+                    : string.Empty,
+                IsInterState = billType == BillType.TaxInvoice && InterStateCheck.IsChecked == true,
                 Notes = NotesBox.Text?.Trim() ?? string.Empty,
                 InvoiceDiscountPercent = invDiscPct,
                 PaidServiceAmount = Math.Max(0m, paidService),
@@ -376,6 +536,7 @@ namespace MohitRkMotors.Billing.App.Views
                     ItemId = l.ItemId,
                     ItemCodeSnapshot = l.ItemCodeSnapshot,
                     DescriptionSnapshot = l.DescriptionSnapshot,
+                    HsnSacSnapshot = billType == BillType.TaxInvoice ? (l.HsnSacSnapshot ?? string.Empty) : string.Empty,
                     Quantity = l.Quantity,
                     Unit = l.Unit,
                     UnitPrice = l.UnitPrice,

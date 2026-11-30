@@ -99,9 +99,40 @@ namespace MohitRkMotors.Billing.Core.Services
                     }
                 }
 
-                // Tax & Item summaries across non-cancelled invoices in date range
+                // GST Tax Slab Summary strictly includes ONLY GST Tax Invoices (BillType = 1), NEVER Kachha/Estimate bills
+                using (var taxCmd = new SQLiteCommand(@"
+                    SELECT ii.TaxRate, ii.TaxAmount, ii.LineTotal
+                    FROM InvoiceItems ii
+                    INNER JOIN Invoices i ON i.InvoiceId = ii.InvoiceId
+                    WHERE i.InvoiceDate >= @from AND i.InvoiceDate <= @to AND i.Status <> 2 AND i.BillType = 1;", conn))
+                {
+                    taxCmd.Parameters.AddWithValue("@from", fromStr);
+                    taxCmd.Parameters.AddWithValue("@to", toStr);
+                    using (var r = taxCmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            var taxRate = Convert.ToDecimal(r.GetDouble(0), CultureInfo.InvariantCulture);
+                            var taxAmt = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
+                            var lineTot = Convert.ToDecimal(r.GetDouble(2), CultureInfo.InvariantCulture);
+
+                            if (!taxGroups.TryGetValue(taxRate, out var taxRow))
+                            {
+                                taxRow = new TaxReportRow { TaxRate = taxRate };
+                                taxGroups[taxRate] = taxRow;
+                            }
+                            taxRow.TaxableAmount += Math.Max(0m, lineTot - taxAmt);
+                            taxRow.TotalTax += taxAmt;
+                            taxRow.CgstAmount = Math.Round(taxRow.TotalTax / 2m, 2, MidpointRounding.AwayFromZero);
+                            taxRow.SgstAmount = taxRow.TotalTax - taxRow.CgstAmount;
+                            taxRow.GrossTotal += lineTot;
+                        }
+                    }
+                }
+
+                // Item-wise sales across all active bills
                 using (var itemCmd = new SQLiteCommand(@"
-                    SELECT ii.ItemCodeSnapshot, ii.DescriptionSnapshot, ii.Quantity, ii.TaxRate, ii.TaxAmount, ii.LineTotal
+                    SELECT ii.ItemCodeSnapshot, ii.DescriptionSnapshot, ii.Quantity, ii.LineTotal
                     FROM InvoiceItems ii
                     INNER JOIN Invoices i ON i.InvoiceId = ii.InvoiceId
                     WHERE i.InvoiceDate >= @from AND i.InvoiceDate <= @to AND i.Status <> 2;", conn))
@@ -115,20 +146,7 @@ namespace MohitRkMotors.Billing.Core.Services
                             var code = r.GetString(0);
                             var desc = r.GetString(1);
                             var qty = Convert.ToDecimal(r.GetDouble(2), CultureInfo.InvariantCulture);
-                            var taxRate = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture);
-                            var taxAmt = Convert.ToDecimal(r.GetDouble(4), CultureInfo.InvariantCulture);
-                            var lineTot = Convert.ToDecimal(r.GetDouble(5), CultureInfo.InvariantCulture);
-
-                            if (!taxGroups.TryGetValue(taxRate, out var taxRow))
-                            {
-                                taxRow = new TaxReportRow { TaxRate = taxRate };
-                                taxGroups[taxRate] = taxRow;
-                            }
-                            taxRow.TaxableAmount += Math.Max(0m, lineTot - taxAmt);
-                            taxRow.TotalTax += taxAmt;
-                            taxRow.CgstAmount = Math.Round(taxRow.TotalTax / 2m, 2, MidpointRounding.AwayFromZero);
-                            taxRow.SgstAmount = taxRow.TotalTax - taxRow.CgstAmount;
-                            taxRow.GrossTotal += lineTot;
+                            var lineTot = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture);
 
                             var itemKey = $"{code}|{desc}";
                             if (!itemGroups.TryGetValue(itemKey, out var itemRow))
@@ -155,10 +173,9 @@ namespace MohitRkMotors.Billing.Core.Services
 
             var sheets = new Dictionary<string, object>
             {
-                ["Bills"] = report.Invoices.Select(i => new
+                ["GST Invoices (Pakka)"] = report.Invoices.Where(i => i.BillType == BillType.TaxInvoice).Select(i => new
                 {
-                    BillNumber = i.InvoiceNumber,
-                    Variant = i.BillType.ToString(),
+                    InvoiceNumber = i.InvoiceNumber,
                     Status = i.Status.ToString(),
                     Date = i.InvoiceDate.ToString("dd-MM-yyyy HH:mm"),
                     Customer = i.CustomerNameSnapshot,
@@ -171,7 +188,21 @@ namespace MohitRkMotors.Billing.Core.Services
                     Paid = i.AmountPaid,
                     Balance = i.BalanceDue
                 }),
-                ["GST Summary"] = report.TaxBreakdown.Select(t => new
+                ["Kachha Bills (Estimate)"] = report.Invoices.Where(i => i.BillType == BillType.Estimate).Select(i => new
+                {
+                    BillNumber = i.InvoiceNumber,
+                    Status = i.Status.ToString(),
+                    Date = i.InvoiceDate.ToString("dd-MM-yyyy HH:mm"),
+                    Customer = i.CustomerNameSnapshot,
+                    Phone = i.CustomerPhoneSnapshot,
+                    VehicleNo = i.VehicleNumberSnapshot,
+                    VehicleName = i.VehicleNameSnapshot,
+                    PaidService = i.PaidServiceAmount,
+                    GrandTotal = i.GrandTotal,
+                    Paid = i.AmountPaid,
+                    Balance = i.BalanceDue
+                }),
+                ["GST Summary (Only GST)"] = report.TaxBreakdown.Select(t => new
                 {
                     TaxRatePercent = t.TaxRate,
                     TaxableAmount = t.TaxableAmount,

@@ -117,9 +117,22 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
-        public CustomerLedgerSummary GetCustomerLedger(long customerId)
+        public CustomerLedgerSummary GetCustomerLedger(long customerId, BillTypeFilter billTypeFilter = BillTypeFilter.All)
         {
             var ledger = new CustomerLedgerSummary { CustomerId = customerId };
+            string billTypeClause;
+            switch (billTypeFilter)
+            {
+                case BillTypeFilter.EstimateOnly:
+                    billTypeClause = "AND BillType = 0";
+                    break;
+                case BillTypeFilter.GstInvoiceOnly:
+                    billTypeClause = "AND BillType = 1";
+                    break;
+                default:
+                    billTypeClause = string.Empty;
+                    break;
+            }
 
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
             {
@@ -137,11 +150,11 @@ namespace MohitRkMotors.Billing.Core.Data
                     }
                 }
 
-                using (var invCmd = new SQLiteCommand(@"
+                using (var invCmd = new SQLiteCommand($@"
                     SELECT InvoiceId, InvoiceNumber, InvoiceDate, BillType, VehicleNumberSnapshot,
                            GrandTotal, AmountPaid, BalanceDue, Status
                     FROM Invoices
-                    WHERE CustomerId = @cid AND Status <> 2
+                    WHERE CustomerId = @cid AND Status <> 2 {billTypeClause}
                     ORDER BY InvoiceDate DESC, InvoiceId DESC;", conn))
                 {
                     invCmd.Parameters.AddWithValue("@cid", customerId);

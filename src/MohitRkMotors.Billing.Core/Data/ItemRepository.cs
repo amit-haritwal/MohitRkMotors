@@ -22,7 +22,7 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 var sql = @"
-                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
+                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
                     FROM Items
                     WHERE (@includeInactive = 1 OR IsActive = 1)
                       AND (@hasSearch = 0 OR Name LIKE @like OR ItemCode LIKE @like OR IFNULL(BarcodeValue,'') LIKE @like OR IFNULL(QRValue,'') LIKE @like)
@@ -53,7 +53,7 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 using (var cmd = new SQLiteCommand(@"
-                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
+                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
                     FROM Items WHERE ItemId = @id;", conn))
                 {
                     cmd.Parameters.AddWithValue("@id", itemId);
@@ -72,7 +72,7 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 using (var cmd = new SQLiteCommand(@"
-                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
+                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
                     FROM Items WHERE ItemCode = @code COLLATE NOCASE LIMIT 1;", conn))
                 {
                     cmd.Parameters.AddWithValue("@code", itemCode.Trim());
@@ -93,7 +93,7 @@ namespace MohitRkMotors.Billing.Core.Data
             {
                 conn.Open();
                 using (var cmd = new SQLiteCommand(@"
-                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
+                    SELECT ItemId, ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt
                     FROM Items
                     WHERE IsActive = 1
                       AND (BarcodeValue = @code COLLATE NOCASE OR QRValue = @code COLLATE NOCASE OR ItemCode = @code COLLATE NOCASE)
@@ -133,11 +133,11 @@ namespace MohitRkMotors.Billing.Core.Data
                 if (item.ItemId == 0)
                 {
                     using (var cmd = new SQLiteCommand(@"
-                        INSERT INTO Items (ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt)
-                        VALUES (@code, @name, @barcode, @qr, @unit, @price, @tax, @stock, @lowStock, @active, @now, @now);
+                        INSERT INTO Items (ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, LowStockThreshold, IsActive, CreatedAt, UpdatedAt)
+                        VALUES (@code, @name, @barcode, @qr, @unit, @hsn, @price, @tax, @stock, @lowStock, @active, @now, @now);
                         SELECT last_insert_rowid();", conn))
                     {
-                        BindParams(cmd, cleanCode, item.Name.Trim(), cleanBarcode, cleanQr, cleanUnit, item.SellingPrice, item.TaxRate, item.StockQuantity, item.LowStockThreshold, item.IsActive, now);
+                        BindParams(cmd, cleanCode, item.Name.Trim(), cleanBarcode, cleanQr, cleanUnit, item.HsnSacCode, item.SellingPrice, item.TaxRate, item.StockQuantity, item.LowStockThreshold, item.IsActive, now);
                         item.ItemId = Convert.ToInt64(cmd.ExecuteScalar());
                     }
                 }
@@ -150,6 +150,7 @@ namespace MohitRkMotors.Billing.Core.Data
                             BarcodeValue = @barcode,
                             QRValue = @qr,
                             Unit = @unit,
+                            HsnSacCode = @hsn,
                             SellingPrice = @price,
                             TaxRate = @tax,
                             StockQuantity = @stock,
@@ -159,7 +160,7 @@ namespace MohitRkMotors.Billing.Core.Data
                         WHERE ItemId = @id;", conn))
                     {
                         cmd.Parameters.AddWithValue("@id", item.ItemId);
-                        BindParams(cmd, cleanCode, item.Name.Trim(), cleanBarcode, cleanQr, cleanUnit, item.SellingPrice, item.TaxRate, item.StockQuantity, item.LowStockThreshold, item.IsActive, now);
+                        BindParams(cmd, cleanCode, item.Name.Trim(), cleanBarcode, cleanQr, cleanUnit, item.HsnSacCode, item.SellingPrice, item.TaxRate, item.StockQuantity, item.LowStockThreshold, item.IsActive, now);
                         cmd.ExecuteNonQuery();
                     }
                 }
@@ -204,13 +205,14 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
-        private static void BindParams(SQLiteCommand cmd, string code, string name, string barcode, string qr, string unit, decimal price, decimal taxRate, decimal? stock, decimal? lowStock, bool isActive, string now)
+        private static void BindParams(SQLiteCommand cmd, string code, string name, string barcode, string qr, string unit, string hsnSac, decimal price, decimal taxRate, decimal? stock, decimal? lowStock, bool isActive, string now)
         {
             cmd.Parameters.AddWithValue("@code", code);
             cmd.Parameters.AddWithValue("@name", name);
             cmd.Parameters.AddWithValue("@barcode", (object)barcode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@qr", (object)qr ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@unit", unit);
+            cmd.Parameters.AddWithValue("@hsn", (hsnSac ?? string.Empty).Trim());
             cmd.Parameters.AddWithValue("@price", Convert.ToDouble(price, CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@tax", Convert.ToDouble(taxRate, CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@stock", stock.HasValue ? (object)Convert.ToDouble(stock.Value, CultureInfo.InvariantCulture) : DBNull.Value);
@@ -229,13 +231,14 @@ namespace MohitRkMotors.Billing.Core.Data
                 BarcodeValue = r.IsDBNull(3) ? null : r.GetString(3),
                 QRValue = r.IsDBNull(4) ? null : r.GetString(4),
                 Unit = r.GetString(5),
-                SellingPrice = Convert.ToDecimal(r.GetDouble(6), CultureInfo.InvariantCulture),
-                TaxRate = Convert.ToDecimal(r.GetDouble(7), CultureInfo.InvariantCulture),
-                StockQuantity = r.IsDBNull(8) ? (decimal?)null : Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
-                LowStockThreshold = r.IsDBNull(9) ? (decimal?)null : Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
-                IsActive = r.GetInt32(10) == 1,
-                CreatedAt = DateTime.Parse(r.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                UpdatedAt = DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+                HsnSacCode = r.GetString(6),
+                SellingPrice = Convert.ToDecimal(r.GetDouble(7), CultureInfo.InvariantCulture),
+                TaxRate = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
+                StockQuantity = r.IsDBNull(9) ? (decimal?)null : Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
+                LowStockThreshold = r.IsDBNull(10) ? (decimal?)null : Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
+                IsActive = r.GetInt32(11) == 1,
+                CreatedAt = DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UpdatedAt = DateTime.Parse(r.GetString(13), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             };
         }
     }

@@ -17,6 +17,34 @@ namespace MohitRkMotors.Billing.Core.Models
         Unpaid = 3
     }
 
+    public enum BillTypeFilter
+    {
+        All = 0,
+        EstimateOnly = 1,
+        GstInvoiceOnly = 2
+    }
+
+    public enum CustomerTypeFilter
+    {
+        All = 0,
+        NonGstOnly = 1,
+        GstOnly = 2
+    }
+
+    public class CustomerVehicleProfile
+    {
+        public long? CustomerId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string VehicleNumber { get; set; } = string.Empty;
+        public string VehicleName { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string GSTIN { get; set; } = string.Empty;
+        public string DisplayLabel { get; set; } = string.Empty;
+
+        public override string ToString() => DisplayLabel;
+    }
+
     public class PaymentRecord
     {
         public long PaymentId { get; set; }

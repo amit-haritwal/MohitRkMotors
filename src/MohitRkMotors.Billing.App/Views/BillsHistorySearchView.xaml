@@ -76,11 +76,18 @@
                     <DatePicker x:Name="ToDatePicker" Width="135" Margin="0,2,14,2" SelectedDateChanged="DateFilterChanged" />
 
                     <TextBlock Text="Payment:" VerticalAlignment="Center" Margin="0,4,6,4" FontSize="12.5" FontWeight="SemiBold" Foreground="#374151" />
-                    <ComboBox x:Name="PaymentFilterCombo" Width="115" Margin="0,2,14,2" SelectedIndex="0" SelectionChanged="FilterChanged">
+                    <ComboBox x:Name="PaymentFilterCombo" Width="110" Margin="0,2,14,2" SelectedIndex="0" SelectionChanged="FilterChanged">
                         <ComboBoxItem Content="All" Tag="All" />
                         <ComboBoxItem Content="Paid" Tag="Paid" />
                         <ComboBoxItem Content="Partial" Tag="Partial" />
                         <ComboBoxItem Content="Unpaid" Tag="Unpaid" />
+                    </ComboBox>
+
+                    <TextBlock Text="Variant:" VerticalAlignment="Center" Margin="0,4,6,4" FontSize="12.5" FontWeight="SemiBold" Foreground="#374151" />
+                    <ComboBox x:Name="BillVariantFilterCombo" Width="155" Margin="0,2,14,2" SelectedIndex="0" SelectionChanged="FilterChanged">
+                        <ComboBoxItem Content="All Bills" Tag="All" />
+                        <ComboBoxItem Content="Kachha / Estimate" Tag="EstimateOnly" />
+                        <ComboBoxItem Content="GST Tax Invoice" Tag="GstInvoiceOnly" />
                     </ComboBox>
 
                     <Button Content="Reset Filters" Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="0,2,0,2" Click="ClearFilter_Click" />

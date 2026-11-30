@@ -57,6 +57,8 @@ namespace MohitRkMotors.Billing.App.Views
             EmailBox.Text = s.Email;
             AddressBox.Text = s.Address;
             GstinBox.Text = s.GSTIN;
+            StateBox.Text = s.BusinessStateCodeAndName;
+            DefaultSacBox.Text = s.DefaultServiceSacCode;
             LogoPathBox.Text = s.LogoPath;
 
             PrefixBox.Text = s.InvoicePrefix;
@@ -128,6 +130,8 @@ namespace MohitRkMotors.Billing.App.Views
             s.Email = EmailBox.Text?.Trim() ?? string.Empty;
             s.Address = AddressBox.Text?.Trim() ?? string.Empty;
             s.GSTIN = GstinBox.Text?.Trim() ?? string.Empty;
+            s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateBox.Text) ? "08-Rajasthan" : StateBox.Text.Trim();
+            s.DefaultServiceSacCode = string.IsNullOrWhiteSpace(DefaultSacBox.Text) ? "9987" : DefaultSacBox.Text.Trim();
             s.LogoPath = LogoPathBox.Text?.Trim() ?? string.Empty;
 
             s.InvoicePrefix = PrefixBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;

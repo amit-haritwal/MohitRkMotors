@@ -12,6 +12,7 @@ namespace MohitRkMotors.Billing.App.Views
     {
         private readonly AppContextService _ctx;
         private readonly MainWindow _shell;
+        private readonly bool _isUiReady;
         private Customer _editingCustomer = new Customer();
         private CustomerLedgerSummary _currentLedger;
 
@@ -20,20 +21,30 @@ namespace MohitRkMotors.Billing.App.Views
             _ctx = ctx;
             _shell = shell;
             InitializeComponent();
+            _isUiReady = true;
             LoadCustomers();
         }
 
         private void LoadCustomers()
         {
-            CustomersGrid.ItemsSource = _ctx.CustomerRepo.Search(SearchBox.Text);
+            if (!_isUiReady) return;
+            var tag = (CustomerTypeFilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+            Enum.TryParse<CustomerTypeFilter>(tag, out var filter);
+            CustomersGrid.ItemsSource = _ctx.CustomerRepo.Search(SearchBox.Text, filter);
         }
 
+        private void CustomerTypeFilter_Changed(object sender, SelectionChangedEventArgs e) => LoadCustomers();
         private void SearchBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter) { LoadCustomers(); e.Handled = true; }
         }
-
         private void Search_Click(object sender, RoutedEventArgs e) => LoadCustomers();
+
+        private void IsGstCustomerCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            CustomerGstinEditPanel.Visibility = IsGstCustomerCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         private void NewCustomer_Click(object sender, RoutedEventArgs e)
         {
@@ -43,7 +54,9 @@ namespace MohitRkMotors.Billing.App.Views
             NameBox.Text = string.Empty;
             PhoneBox.Text = string.Empty;
             AddressBox.Text = string.Empty;
+            IsGstCustomerCheck.IsChecked = false;
             GstinBox.Text = string.Empty;
+            CustomerGstinEditPanel.Visibility = Visibility.Collapsed;
             VehiclesList.ItemsSource = null;
             LedgerBillsGrid.ItemsSource = null;
             LedgerSummaryText.Text = "Select a customer to view account ledger & vehicles.";
@@ -60,10 +73,26 @@ namespace MohitRkMotors.Billing.App.Views
             NameBox.Text = c.Name;
             PhoneBox.Text = c.Phone;
             AddressBox.Text = c.Address;
+            IsGstCustomerCheck.IsChecked = c.IsGstCustomer;
             GstinBox.Text = c.GSTIN ?? string.Empty;
+            CustomerGstinEditPanel.Visibility = c.IsGstCustomer ? Visibility.Visible : Visibility.Collapsed;
             VehiclesList.ItemsSource = _ctx.CustomerRepo.GetVehiclesForCustomer(c.CustomerId);
+            RefreshCustomerLedger();
+        }
 
-            _currentLedger = _ctx.PaymentRepo.GetCustomerLedger(c.CustomerId);
+        private void LedgerBillTypeCombo_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady || _editingCustomer.CustomerId == 0) return;
+            RefreshCustomerLedger();
+        }
+
+        private void RefreshCustomerLedger()
+        {
+            if (_editingCustomer.CustomerId == 0) return;
+            var tag = (LedgerBillTypeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+            Enum.TryParse<BillTypeFilter>(tag, out var billFilter);
+
+            _currentLedger = _ctx.PaymentRepo.GetCustomerLedger(_editingCustomer.CustomerId, billFilter);
             LedgerBillsGrid.ItemsSource = _currentLedger.Invoices;
             var cur = _ctx.Settings.CurrencySymbol;
             LedgerSummaryText.Text =
@@ -78,11 +107,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (full == null) return;
             var detail = new InvoiceDetailWindow(full, _ctx) { Owner = _shell };
             detail.ShowDialog();
-            if (_editingCustomer.CustomerId > 0)
-            {
-                _currentLedger = _ctx.PaymentRepo.GetCustomerLedger(_editingCustomer.CustomerId);
-                LedgerBillsGrid.ItemsSource = _currentLedger.Invoices;
-            }
+            RefreshCustomerLedger();
         }
 
         private void SaveCustomer_Click(object sender, RoutedEventArgs e)
@@ -92,7 +117,8 @@ namespace MohitRkMotors.Billing.App.Views
                 _editingCustomer.Name = NameBox.Text?.Trim();
                 _editingCustomer.Phone = PhoneBox.Text?.Trim();
                 _editingCustomer.Address = AddressBox.Text?.Trim();
-                _editingCustomer.GSTIN = GstinBox.Text?.Trim();
+                _editingCustomer.IsGstCustomer = IsGstCustomerCheck.IsChecked == true;
+                _editingCustomer.GSTIN = _editingCustomer.IsGstCustomer ? GstinBox.Text?.Trim() : null;
                 _ctx.CustomerRepo.Save(_editingCustomer);
                 _shell.SetStatus($"Saved customer '{_editingCustomer.Name}'");
                 LoadCustomers();

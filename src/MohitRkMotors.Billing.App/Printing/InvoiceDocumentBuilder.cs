@@ -217,14 +217,17 @@ namespace MohitRkMotors.Billing.App.Printing
                 });
             }
 
-            if (!isEstimate && !string.IsNullOrWhiteSpace(settings.GSTIN))
+            if (!isEstimate)
             {
+                var pos = string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply;
                 container.Children.Add(new TextBlock
                 {
-                    Text = $"GSTIN: {settings.GSTIN}",
+                    Text = $"GSTIN: {settings.GSTIN}   |   Place of Supply: {pos}   |   Reverse Charge: No",
                     FontSize = smallFont,
                     FontWeight = FontWeights.Bold,
                     HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 2, 0, 0)
                 });
             }
@@ -364,23 +367,25 @@ namespace MohitRkMotors.Billing.App.Printing
             }
             else
             {
-                // GST Tax Invoice layout
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+                // GST Tax Invoice layout (Rule 46 fields: HSN/SAC, Qty, Rate, Disc, GST%, Total + CGST/SGST or IGST split)
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
 
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 AddBoxHeader(grid, 0, 0, "#", fontSize, TextAlignment.Center);
                 AddBoxHeader(grid, 0, 1, "Particular's / Description", fontSize, TextAlignment.Left);
-                AddBoxHeader(grid, 0, 2, "Qty", fontSize, TextAlignment.Right);
-                AddBoxHeader(grid, 0, 3, "Rate", fontSize, TextAlignment.Right);
-                AddBoxHeader(grid, 0, 4, "Disc", fontSize, TextAlignment.Right);
-                AddBoxHeader(grid, 0, 5, "GST%", fontSize, TextAlignment.Right);
-                AddBoxHeader(grid, 0, 6, "Total", fontSize, TextAlignment.Right);
+                AddBoxHeader(grid, 0, 2, "HSN/SAC", fontSize, TextAlignment.Center);
+                AddBoxHeader(grid, 0, 3, "Qty", fontSize, TextAlignment.Right);
+                AddBoxHeader(grid, 0, 4, "Rate", fontSize, TextAlignment.Right);
+                AddBoxHeader(grid, 0, 5, "Disc", fontSize, TextAlignment.Right);
+                AddBoxHeader(grid, 0, 6, "GST%", fontSize, TextAlignment.Right);
+                AddBoxHeader(grid, 0, 7, "Total", fontSize, TextAlignment.Right);
 
                 for (var i = 0; i < invoice.Items.Count; i++)
                 {
@@ -389,20 +394,33 @@ namespace MohitRkMotors.Billing.App.Printing
                     grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                     AddBoxCell(grid, rowIdx, 0, (i + 1).ToString(), fontSize, TextAlignment.Center);
                     AddBoxCell(grid, rowIdx, 1, item.DescriptionSnapshot, fontSize, TextAlignment.Left);
-                    AddBoxCell(grid, rowIdx, 2, $"{item.Quantity:0.##}", fontSize, TextAlignment.Right);
-                    AddBoxCell(grid, rowIdx, 3, $"{item.UnitPrice:0.00}", fontSize, TextAlignment.Right);
-                    AddBoxCell(grid, rowIdx, 4, item.DiscountAmount > 0 ? $"{item.DiscountAmount:0.00}" : "-", fontSize, TextAlignment.Right);
-                    AddBoxCell(grid, rowIdx, 5, $"{item.TaxRate:0.#}%", fontSize, TextAlignment.Right);
-                    AddBoxCell(grid, rowIdx, 6, $"{item.LineTotal:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(grid, rowIdx, 2, string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : item.HsnSacSnapshot, fontSize, TextAlignment.Center);
+                    AddBoxCell(grid, rowIdx, 3, $"{item.Quantity:0.##}", fontSize, TextAlignment.Right);
+                    AddBoxCell(grid, rowIdx, 4, $"{item.UnitPrice:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(grid, rowIdx, 5, item.DiscountAmount > 0 ? $"{item.DiscountAmount:0.00}" : "-", fontSize, TextAlignment.Right);
+                    AddBoxCell(grid, rowIdx, 6, $"{item.TaxRate:0.#}%", fontSize, TextAlignment.Right);
+                    AddBoxCell(grid, rowIdx, 7, $"{item.LineTotal:0.00}", fontSize, TextAlignment.Right);
                 }
 
                 var summaryStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
-                AddSimpleTotalRow(summaryStack, "Subtotal:", $"{settings.CurrencySymbol}{invoice.Subtotal:0.00}", fontSize, false);
+                AddSimpleTotalRow(summaryStack, "Taxable / Subtotal:", $"{settings.CurrencySymbol}{invoice.Subtotal:0.00}", fontSize, false);
                 if (invoice.DiscountTotal > 0)
                     AddSimpleTotalRow(summaryStack, "Discount:", $"-{settings.CurrencySymbol}{invoice.DiscountTotal:0.00}", fontSize, false);
-                AddSimpleTotalRow(summaryStack, "CGST + SGST (Total Tax):", $"{settings.CurrencySymbol}{invoice.TaxTotal:0.00}", fontSize, false);
+
+                if (invoice.IsInterState)
+                {
+                    AddSimpleTotalRow(summaryStack, "IGST Total:", $"{settings.CurrencySymbol}{invoice.TaxTotal:0.00}", fontSize, false);
+                }
+                else
+                {
+                    var cgst = Math.Round(invoice.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero);
+                    var sgst = invoice.TaxTotal - cgst;
+                    AddSimpleTotalRow(summaryStack, "CGST:", $"{settings.CurrencySymbol}{cgst:0.00}", fontSize, false);
+                    AddSimpleTotalRow(summaryStack, "SGST:", $"{settings.CurrencySymbol}{sgst:0.00}", fontSize, false);
+                }
+
                 if (invoice.PaidServiceAmount > 0)
-                    AddSimpleTotalRow(summaryStack, "Paid Service:", $"{settings.CurrencySymbol}{invoice.PaidServiceAmount:0.00}", fontSize, false);
+                    AddSimpleTotalRow(summaryStack, $"Paid Service (SAC {settings.DefaultServiceSacCode}):", $"{settings.CurrencySymbol}{invoice.PaidServiceAmount:0.00}", fontSize, false);
                 AddSimpleTotalRow(summaryStack, "Grand Total:", $"{settings.CurrencySymbol}{invoice.GrandTotal:0.00}", fontSize + 1.5, true);
 
                 var wrapper = new StackPanel();

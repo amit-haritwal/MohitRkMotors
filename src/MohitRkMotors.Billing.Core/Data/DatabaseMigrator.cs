@@ -42,6 +42,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV3(conn);
                 }
+                if (currentVersion < 4)
+                {
+                    ApplyMigrationV4(conn);
+                }
             }
         }
 
@@ -270,6 +274,35 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (3, @ts, 'Phase 2: LowStockThreshold, CreditNotes, Users');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV4(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                AddColumnIfMissing(conn, tx, "Customers", "IsGstCustomer", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "Items", "HsnSacCode", "TEXT NOT NULL DEFAULT ''");
+                AddColumnIfMissing(conn, tx, "Invoices", "PlaceOfSupply", "TEXT NOT NULL DEFAULT '08-Rajasthan'");
+                AddColumnIfMissing(conn, tx, "Invoices", "IsInterState", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "InvoiceItems", "HsnSacSnapshot", "TEXT NOT NULL DEFAULT ''");
+
+                // Mark any existing customer with a non-empty GSTIN as GST-registered
+                using (var updCmd = new SQLiteCommand(
+                    "UPDATE Customers SET IsGstCustomer = 1 WHERE IFNULL(TRIM(GSTIN), '') <> '';", conn, tx))
+                {
+                    updCmd.ExecuteNonQuery();
+                }
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (4, @ts, 'Kachha vs GST separation: IsGstCustomer, HsnSacCode, PlaceOfSupply, IsInterState');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
