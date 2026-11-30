@@ -12,7 +12,7 @@ build:
   verbosity: minimal
 
 test_script:
-  - cmd: dotnet test tests\MohitRkMotors.Billing.Tests\MohitRkMotors.Billing.Tests.csproj -c Release --no-build
+  - cmd: dotnet test tests\MohitRkMotors.Billing.Tests\bin\Release\net48\MohitRkMotors.Billing.Tests.dll --verbosity normal
 
 after_test:
   - cmd: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\MohitRkMotors.iss"'

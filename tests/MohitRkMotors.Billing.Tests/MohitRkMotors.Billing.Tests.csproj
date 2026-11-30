@@ -15,4 +15,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MohitRkMotors.Billing.Core\MohitRkMotors.Billing.Core.csproj" />
   </ItemGroup>
+
+  <Target Name="EnsureSqliteInteropCopied" AfterTargets="Build">
+    <ItemGroup>
+      <_SqliteInterop Include="$(NuGetPackageRoot)stub.system.data.sqlite.core.netframework\*\build\net46\**\SQLite.Interop.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SqliteInterop)" DestinationFiles="@(_SqliteInterop->'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
