@@ -40,18 +40,7 @@ namespace MohitRkMotors.Billing.App
                 return;
             }
 
-            if (Context.Settings.EnableMultiUserLogin)
-            {
-                var loginDialog = new PinPromptWindow((user, pin) => Context.UserRepo.Authenticate(user, pin));
-                if (loginDialog.ShowDialog() != true || loginDialog.AuthenticatedUser == null)
-                {
-                    Shutdown(0);
-                    return;
-                }
-                Context.CurrentUser = loginDialog.AuthenticatedUser;
-                Context.AuditRepo.Log("UserLogin", "User", Context.CurrentUser.Username, "Signed in", Context.CurrentUser.DisplayName);
-            }
-            else if (Context.Settings.RequireOperatorPin && !string.IsNullOrWhiteSpace(Context.Settings.OperatorPinHash))
+            if (Context.Settings.RequireOperatorPin && !string.IsNullOrWhiteSpace(Context.Settings.OperatorPinHash))
             {
                 var pinDialog = new PinPromptWindow(pin => SecurityHelper.VerifySecret(pin, Context.Settings.OperatorPinHash));
                 if (pinDialog.ShowDialog() != true)

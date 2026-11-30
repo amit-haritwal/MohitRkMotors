@@ -16,7 +16,6 @@ namespace MohitRkMotors.Billing.Tests
         private ItemRepository _itemRepo;
         private InvoiceRepository _invoiceRepo;
         private PaymentRepository _paymentRepo;
-        private UserRepository _userRepo;
         private ReportService _reportService;
 
         [TestInitialize]
@@ -29,7 +28,6 @@ namespace MohitRkMotors.Billing.Tests
             _itemRepo = new ItemRepository(_paths);
             _invoiceRepo = new InvoiceRepository(_paths);
             _paymentRepo = new PaymentRepository(_paths);
-            _userRepo = new UserRepository(_paths);
             _reportService = new ReportService(_paths);
         }
 
@@ -127,26 +125,8 @@ namespace MohitRkMotors.Billing.Tests
         }
 
         [TestMethod]
-        public void MultiUserAuth_ReportsAndExports_WorkCleanly()
+        public void ReportsAndExports_WorkCleanly()
         {
-            _userRepo.EnsureDefaultOwnerExists();
-            Assert.IsNotNull(_userRepo.Authenticate("owner", "1234"));
-            Assert.IsNull(_userRepo.Authenticate("owner", "wrong"));
-
-            var op = new AppUser
-            {
-                Username = "cashier1",
-                DisplayName = "Cashier",
-                Role = UserRole.Operator,
-                PinHash = SecurityHelper.HashSecret("5678"),
-                CanCancelInvoices = false,
-                CanManageSettings = false
-            };
-            _userRepo.Save(op);
-            var loggedIn = _userRepo.Authenticate("cashier1", "5678");
-            Assert.IsNotNull(loggedIn);
-            Assert.IsFalse(loggedIn.CanCancelInvoices);
-
             var settings = _settingsRepo.Load();
             var inv = new Invoice
             {
@@ -163,7 +143,7 @@ namespace MohitRkMotors.Billing.Tests
                 TaxRate = 18m
             });
             InvoiceCalculator.CalculateInvoice(inv, settings.TaxMode, settings.DiscountStage, false);
-            _invoiceRepo.CreateInvoice(inv, settings, loggedIn.DisplayName);
+            _invoiceRepo.CreateInvoice(inv, settings);
 
             var report = _reportService.GenerateSalesReport(DateTime.Today.AddDays(-1), DateTime.Today);
             Assert.AreEqual(1, report.TaxInvoiceCount);

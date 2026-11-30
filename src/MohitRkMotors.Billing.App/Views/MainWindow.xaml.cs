@@ -20,9 +20,8 @@ namespace MohitRkMotors.Billing.App.Views
         public void RefreshShellHeader()
         {
             SidebarBusinessName.Text = _ctx.Settings.BusinessName;
-            SettingsNavBtn.IsEnabled = _ctx.CurrentUser.CanManageSettings;
             var dbOk = _ctx.Migrator.CheckIntegrity();
-            DbBackupStatusText.Text = $"User: {_ctx.CurrentUser.DisplayName} ({_ctx.CurrentUser.Role})   |   DB: {(dbOk ? "Healthy" : "Check Needed")}   |   Backup: {_ctx.Settings.LastBackupStatus}";
+            DbBackupStatusText.Text = $"DB: {(dbOk ? "Healthy" : "Check Needed")}   |   Backup: {_ctx.Settings.LastBackupStatus}";
         }
 
         public void SetStatus(string message)
@@ -73,12 +72,6 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus("Sales & GST reports");
         }
 
-        public void NavigateUsers()
-        {
-            MainContent.Content = new UsersAuditView(_ctx, this);
-            SetStatus("Users, permissions & audit log");
-        }
-
         public void NavigateBackup()
         {
             MainContent.Content = new BackupView(_ctx, this);
@@ -87,11 +80,6 @@ namespace MohitRkMotors.Billing.App.Views
 
         public void NavigateSettings()
         {
-            if (!_ctx.CurrentUser.CanManageSettings)
-            {
-                MessageBox.Show("Your account does not have permission to change settings.", "Access Restricted", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
             MainContent.Content = new SettingsView(_ctx, this);
             SetStatus("Business & printer settings");
         }
@@ -101,7 +89,6 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavItems_Click(object sender, RoutedEventArgs e) => NavigateItems();
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
-        private void NavUsers_Click(object sender, RoutedEventArgs e) => NavigateUsers();
         private void NavBackup_Click(object sender, RoutedEventArgs e) => NavigateBackup();
         private void NavSettings_Click(object sender, RoutedEventArgs e) => NavigateSettings();
 

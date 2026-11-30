@@ -38,9 +38,9 @@ namespace MohitRkMotors.Billing.App.Views
                 $"Grand Total: {cur}{_invoice.GrandTotal:0.00}\nPaid: {cur}{_invoice.AmountPaid:0.00}   |   Balance Due: {cur}{_invoice.BalanceDue:0.00}";
 
             var isCancelled = _invoice.Status == InvoiceStatus.Cancelled;
-            CancelBillBtn.IsEnabled = !isCancelled && _ctx.CurrentUser.CanCancelInvoices;
+            CancelBillBtn.IsEnabled = !isCancelled;
             AddPaymentBtn.IsEnabled = !isCancelled;
-            IssueCreditBtn.IsEnabled = !isCancelled && _ctx.CurrentUser.CanCancelInvoices;
+            IssueCreditBtn.IsEnabled = !isCancelled;
 
             PaymentsList.ItemsSource = _ctx.PaymentRepo.GetPaymentsForInvoice(_invoice.InvoiceId)
                 .Select(p => $"{p.PaymentDate.ToLocalTime():dd-MM-yy}  {cur}{p.Amount:0.00} ({p.PaymentMode}) {p.Reference}")
@@ -57,7 +57,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: true))
                 {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, "Printed via Windows PrintDialog", _ctx.CurrentUser.DisplayName);
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, "Printed via Windows PrintDialog");
                     MessageBox.Show("Invoice sent to printer.", "Print", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
@@ -84,7 +84,7 @@ namespace MohitRkMotors.Billing.App.Views
             try
             {
                 InvoicePdfExporter.ExportToPdf(_invoice, _ctx.Settings, dlg.FileName);
-                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF to {dlg.FileName}", _ctx.CurrentUser.DisplayName);
+                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF to {dlg.FileName}");
                 MessageBox.Show($"PDF saved to:\n{dlg.FileName}", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -133,7 +133,7 @@ namespace MohitRkMotors.Billing.App.Views
             try
             {
                 var mode = (PayModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash";
-                _ctx.PaymentRepo.RecordPayment(_invoice.InvoiceId, amt, mode, PayRefBox.Text, _ctx.CurrentUser.DisplayName);
+                _ctx.PaymentRepo.RecordPayment(_invoice.InvoiceId, amt, mode, PayRefBox.Text);
                 _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
                 PayAmountBox.Clear();
                 PayRefBox.Clear();
@@ -157,7 +157,7 @@ namespace MohitRkMotors.Billing.App.Views
             var reason = string.IsNullOrWhiteSpace(CreditReasonBox.Text) ? "Cancelled by operator" : CreditReasonBox.Text.Trim();
             try
             {
-                _ctx.InvoiceRepo.CancelInvoice(_invoice.InvoiceId, reason, _ctx.Settings.EnableStockTracking, _ctx.CurrentUser.DisplayName);
+                _ctx.InvoiceRepo.CancelInvoice(_invoice.InvoiceId, reason, _ctx.Settings.EnableStockTracking);
                 _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
                 RefreshView();
                 MessageBox.Show("Bill cancelled.", "Cancelled", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -183,7 +183,7 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                var cn = _ctx.InvoiceRepo.IssueCreditNote(_invoice.InvoiceId, amt, CreditReasonBox.Text, _ctx.CurrentUser.DisplayName);
+                var cn = _ctx.InvoiceRepo.IssueCreditNote(_invoice.InvoiceId, amt, CreditReasonBox.Text);
                 CreditAmountBox.Clear();
                 CreditReasonBox.Clear();
                 RefreshView();

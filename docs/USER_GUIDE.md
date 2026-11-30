@@ -9,7 +9,7 @@
    - **GST Tax Invoice Series:** Prefix (`RKM`), starting sequence (`1`), and FY reset (`RKM/26-27/0001`)
    - Tax Mode (`Tax Exclusive` or `Tax Inclusive`), Discount stage, Default Tax %, Rounding
    - Paper Size (`A4`, `A5`, `Thermal 80mm`, `Thermal 58mm`) and Default Printer
-   - Phase 2 toggles: **Stock Tracking**, **Automatic Daily Backup**, **Multi-User Login** (default owner account: username `owner`, PIN `1234` — change immediately after enabling!)
+   - Phase 2 toggles: **Stock Tracking** and **Automatic Daily Backup** (plus optional single startup PIN lock)
 
 ## 2. Creating Bills (Estimate vs. GST Tax Invoice)
 - On **New Invoice**, pick **Estimate (Non-GST)** or **GST Tax Invoice** from the **Bill Variant** dropdown.

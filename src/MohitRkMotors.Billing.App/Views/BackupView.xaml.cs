@@ -79,12 +79,6 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void Restore_Click(object sender, RoutedEventArgs e)
         {
-            if (!_ctx.CurrentUser.CanRestoreBackup)
-            {
-                MessageBox.Show("Your user account does not have permission to restore backups.", "Access Restricted", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
             var dlg = new OpenFileDialog
             {
                 Filter = "SQLite Backup (*.db)|*.db",

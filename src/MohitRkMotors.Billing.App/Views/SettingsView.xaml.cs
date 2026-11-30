@@ -82,7 +82,6 @@ namespace MohitRkMotors.Billing.App.Views
             StockTrackingCheck.IsChecked = s.EnableStockTracking;
             AutoDailyBackupCheck.IsChecked = s.AutoDailyBackupEnabled;
             BackupRetentionBox.Text = s.AutoBackupRetentionCount.ToString(CultureInfo.InvariantCulture);
-            MultiUserLoginCheck.IsChecked = s.EnableMultiUserLogin;
             RequirePinCheck.IsChecked = s.RequireOperatorPin;
         }
 
@@ -154,7 +153,6 @@ namespace MohitRkMotors.Billing.App.Views
             s.EnableStockTracking = StockTrackingCheck.IsChecked == true;
             s.AutoDailyBackupEnabled = AutoDailyBackupCheck.IsChecked == true;
             s.AutoBackupRetentionCount = retention;
-            s.EnableMultiUserLogin = MultiUserLoginCheck.IsChecked == true;
 
             var requirePin = RequirePinCheck.IsChecked == true;
             if (!string.IsNullOrEmpty(NewPinBox.Password))

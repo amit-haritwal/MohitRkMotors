@@ -13,14 +13,12 @@ namespace MohitRkMotors.Billing.App.Services
         public CustomerRepository CustomerRepo { get; }
         public InvoiceRepository InvoiceRepo { get; }
         public PaymentRepository PaymentRepo { get; }
-        public UserRepository UserRepo { get; }
         public AuditRepository AuditRepo { get; }
         public CatalogueImportService ImportService { get; }
         public BackupService BackupService { get; }
         public ReportService ReportService { get; }
         public ErrorLogger Logger { get; }
         public BusinessSettings Settings { get; set; }
-        public AppUser CurrentUser { get; set; }
 
         public AppContextService()
         {
@@ -33,15 +31,12 @@ namespace MohitRkMotors.Billing.App.Services
             CustomerRepo = new CustomerRepository(Paths);
             InvoiceRepo = new InvoiceRepository(Paths);
             PaymentRepo = new PaymentRepository(Paths);
-            UserRepo = new UserRepository(Paths);
-            UserRepo.EnsureDefaultOwnerExists();
             AuditRepo = new AuditRepository(Paths);
             ImportService = new CatalogueImportService(Paths, ItemRepo);
             BackupService = new BackupService(Paths, SettingsRepo, AuditRepo);
             ReportService = new ReportService(Paths);
             Logger = new ErrorLogger(Paths);
             Settings = SettingsRepo.Load();
-            CurrentUser = AppUser.DefaultOwner();
 
             try
             {

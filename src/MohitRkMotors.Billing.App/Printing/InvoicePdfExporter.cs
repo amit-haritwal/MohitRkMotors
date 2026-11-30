@@ -250,7 +250,7 @@ namespace MohitRkMotors.Billing.App.Printing
             {
                 gfx.DrawRectangle(XPens.Black, cx, y, cols[i], h);
                 var fmt = i == 1 ? XStringFormats.TopLeft : (i == 0 || i == 5 ? XStringFormats.TopCenter : XStringFormats.TopRight);
-                gfx.DrawString(vals[i], font, XBrushes.Black, new XRect(cx + 2, y + 2, cols[i] - 4, h), fmt);
+                gfx.DrawString(vals[i] ?? string.Empty, font, XBrushes.Black, new XRect(cx + 2, y + 2, cols[i] - 4, h), fmt);
                 cx += cols[i];
             }
         }

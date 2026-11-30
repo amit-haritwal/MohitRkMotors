@@ -210,8 +210,7 @@
                         <TextBlock Text="Keep last N auto-backups:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
                         <TextBox x:Name="BackupRetentionBox" Width="60" Text="14" Padding="4,2" />
                     </StackPanel>
-                    <CheckBox x:Name="MultiUserLoginCheck" Content="Enable Multi-User Login &amp; Role Permissions (Users &amp; Audit)" Margin="0,0,0,8" />
-                    <CheckBox x:Name="RequirePinCheck" Content="Require Single Operator PIN/Password on Application Launch" Margin="0,0,0,6" />
+                    <CheckBox x:Name="RequirePinCheck" Content="Require Operator PIN/Password on Application Launch" Margin="0,0,0,6" />
                     <TextBlock Text="Set / Change PIN (leave blank to keep existing PIN):" FontSize="12" Margin="0,0,0,3" />
                     <PasswordBox x:Name="NewPinBox" Width="260" HorizontalAlignment="Left" Padding="8,6" />
                 </StackPanel>

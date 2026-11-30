@@ -1,32 +1,17 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
-using MohitRkMotors.Billing.Core.Models;
 
 namespace MohitRkMotors.Billing.App.Views
 {
     public partial class PinPromptWindow : Window
     {
-        private readonly Func<string, bool> _singlePinValidator;
-        private readonly Func<string, string, AppUser> _multiUserAuthenticator;
-
-        public AppUser AuthenticatedUser { get; private set; }
+        private readonly Func<string, bool> _validator;
 
         public PinPromptWindow(Func<string, bool> validator)
         {
-            _singlePinValidator = validator ?? throw new ArgumentNullException(nameof(validator));
+            _validator = validator ?? throw new ArgumentNullException(nameof(validator));
             InitializeComponent();
-            TitlePromptText.Text = "Enter Operator PIN / Password";
-            Height = 210;
-            Loaded += (s, e) => PinBox.Focus();
-        }
-
-        public PinPromptWindow(Func<string, string, AppUser> authenticator)
-        {
-            _multiUserAuthenticator = authenticator ?? throw new ArgumentNullException(nameof(authenticator));
-            InitializeComponent();
-            TitlePromptText.Text = "Operator / Owner Sign In";
-            UsernamePanel.Visibility = Visibility.Visible;
             Loaded += (s, e) => PinBox.Focus();
         }
 
@@ -46,27 +31,17 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void AttemptUnlock()
         {
-            if (_multiUserAuthenticator != null)
-            {
-                var user = _multiUserAuthenticator(UsernameBox.Text, PinBox.Password);
-                if (user != null)
-                {
-                    AuthenticatedUser = user;
-                    DialogResult = true;
-                    Close();
-                    return;
-                }
-            }
-            else if (_singlePinValidator(PinBox.Password))
+            if (_validator(PinBox.Password))
             {
                 DialogResult = true;
                 Close();
-                return;
             }
-
-            ErrorText.Text = "Invalid credentials. Please try again.";
-            PinBox.Clear();
-            PinBox.Focus();
+            else
+            {
+                ErrorText.Text = "Incorrect PIN or password. Please try again.";
+                PinBox.Clear();
+                PinBox.Focus();
+            }
         }
     }
 }

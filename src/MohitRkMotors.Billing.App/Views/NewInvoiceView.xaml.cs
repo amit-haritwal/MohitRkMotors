@@ -95,6 +95,7 @@ namespace MohitRkMotors.Billing.App.Views
         private readonly AppContextService _ctx;
         private readonly MainWindow _shell;
         private readonly ObservableCollection<EditableInvoiceLine> _lines = new ObservableCollection<EditableInvoiceLine>();
+        private readonly bool _isUiReady;
         private bool _isSaved;
 
         public NewInvoiceView(AppContextService ctx, MainWindow shell)
@@ -102,6 +103,7 @@ namespace MohitRkMotors.Billing.App.Views
             _ctx = ctx;
             _shell = shell;
             InitializeComponent();
+            _isUiReady = true;
 
             LinesGrid.ItemsSource = _lines;
             LoadInitialState();
@@ -116,15 +118,6 @@ namespace MohitRkMotors.Billing.App.Views
             BillTypeCombo.SelectedIndex = _ctx.Settings.DefaultBillType == BillType.TaxInvoice ? 1 : 0;
             InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, DateTime.Today, GetSelectedBillType());
             PaymentPanel.Visibility = _ctx.Settings.EnablePaymentTracking ? Visibility.Visible : Visibility.Collapsed;
-            InvoiceDiscountBox.IsEnabled = _ctx.CurrentUser.CanGiveDiscounts;
-            if (!_ctx.CurrentUser.CanEditPrices && LinesGrid.Columns.Count > 5)
-            {
-                LinesGrid.Columns[4].IsReadOnly = true;
-            }
-            if (!_ctx.CurrentUser.CanGiveDiscounts && LinesGrid.Columns.Count > 6)
-            {
-                LinesGrid.Columns[5].IsReadOnly = true;
-            }
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
             ItemPickerCombo.ItemsSource = items;
@@ -142,11 +135,9 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void BillTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_ctx != null && InvoiceNumberText != null)
-            {
-                var date = InvoiceDatePicker?.SelectedDate ?? DateTime.Today;
-                InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, date, GetSelectedBillType());
-            }
+            if (!_isUiReady) return;
+            var date = InvoiceDatePicker?.SelectedDate ?? DateTime.Today;
+            InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, date, GetSelectedBillType());
             ApplyBillVariantVisibility();
             RecalculateTotals();
         }
@@ -343,7 +334,8 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void RecalculateTotals()
         {
-            if (SubtotalText == null) return;
+            if (!_isUiReady || SubtotalText == null || PaidServiceBox == null || AmountPaidBox == null || BalanceDueText == null)
+                return;
 
             var invoice = BuildInvoiceModel();
             var summary = InvoiceCalculator.CalculateInvoice(
@@ -402,7 +394,7 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                var saved = _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings, _ctx.CurrentUser.DisplayName);
+                var saved = _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings);
                 _isSaved = true;
 
                 if (_ctx.Settings.AutoSavePdfOnInvoiceSave)
