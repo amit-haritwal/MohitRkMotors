@@ -11,15 +11,10 @@
 
         <!-- Business Identity Banner -->
         <Border Grid.Row="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="20" Margin="0,0,0,18">
-            <DockPanel>
-                <StackPanel>
-                    <TextBlock x:Name="BusinessTitleText" Text="R. K. Motors" FontSize="24" FontWeight="Bold" Foreground="#111827" />
-                    <TextBlock x:Name="BusinessSubtitleText" Text="Car, Jeep &amp; All Kinds of Four Wheeler Denting, Painting &amp; Service etc." FontSize="13" Foreground="#4B5563" Margin="0,4,0,0" />
-                </StackPanel>
-                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#ECFDF5" BorderBrush="#10B981" BorderThickness="1" CornerRadius="4" Padding="10,6">
-                    <TextBlock x:Name="DbIndicatorText" Text="Database: OK (Local)" FontSize="12" FontWeight="SemiBold" Foreground="#065F46" />
-                </Border>
-            </DockPanel>
+            <StackPanel>
+                <TextBlock x:Name="BusinessTitleText" Text="R. K. Motors" FontSize="24" FontWeight="Bold" Foreground="#111827" />
+                <TextBlock x:Name="BusinessSubtitleText" Text="Car, Jeep &amp; All Kinds of Four Wheeler Denting, Painting &amp; Service etc." FontSize="13" Foreground="#4B5563" Margin="0,4,0,0" />
+            </StackPanel>
         </Border>
 
         <!-- Merged Two Primary Actions: New Invoice + Invoice History & Search -->

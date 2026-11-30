@@ -40,7 +40,9 @@ namespace MohitRkMotors.Billing.Core.Services
                 conn.Open();
                 using (var cmd = new SQLiteCommand(@"
                     SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerNameSnapshot, CustomerPhoneSnapshot,
-                           VehicleNumberSnapshot, VehicleNameSnapshot, PaidServiceAmount, TaxTotal, GrandTotal,
+                           CustomerGstinSnapshot, PlaceOfSupply, IsInterState,
+                           VehicleNumberSnapshot, VehicleNameSnapshot, Subtotal, DiscountTotal,
+                           PaidServiceAmount, TaxTotal, GrandTotal,
                            AmountPaid, BalanceDue, BillType, Status
                     FROM Invoices
                     WHERE InvoiceDate >= @from AND InvoiceDate <= @to
@@ -60,15 +62,20 @@ namespace MohitRkMotors.Billing.Core.Services
                                 InvoiceDate = DateTime.ParseExact(r.GetString(2), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                                 CustomerNameSnapshot = r.GetString(3),
                                 CustomerPhoneSnapshot = r.GetString(4),
-                                VehicleNumberSnapshot = r.GetString(5),
-                                VehicleNameSnapshot = r.GetString(6),
-                                PaidServiceAmount = Convert.ToDecimal(r.GetDouble(7), CultureInfo.InvariantCulture),
-                                TaxTotal = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
-                                GrandTotal = Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
-                                AmountPaid = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
-                                BalanceDue = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
-                                BillType = (BillType)r.GetInt32(12),
-                                Status = (InvoiceStatus)r.GetInt32(13)
+                                CustomerGstinSnapshot = r.GetString(5),
+                                PlaceOfSupply = r.GetString(6),
+                                IsInterState = r.GetInt32(7) == 1,
+                                VehicleNumberSnapshot = r.GetString(8),
+                                VehicleNameSnapshot = r.GetString(9),
+                                Subtotal = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
+                                DiscountTotal = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
+                                PaidServiceAmount = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture),
+                                TaxTotal = Convert.ToDecimal(r.GetDouble(13), CultureInfo.InvariantCulture),
+                                GrandTotal = Convert.ToDecimal(r.GetDouble(14), CultureInfo.InvariantCulture),
+                                AmountPaid = Convert.ToDecimal(r.GetDouble(15), CultureInfo.InvariantCulture),
+                                BalanceDue = Convert.ToDecimal(r.GetDouble(16), CultureInfo.InvariantCulture),
+                                BillType = (BillType)r.GetInt32(17),
+                                Status = (InvoiceStatus)r.GetInt32(18)
                             };
 
                             report.Invoices.Add(inv);
@@ -179,11 +186,18 @@ namespace MohitRkMotors.Billing.Core.Services
                     Status = i.Status.ToString(),
                     Date = i.InvoiceDate.ToString("dd-MM-yyyy HH:mm"),
                     Customer = i.CustomerNameSnapshot,
+                    CustomerGSTIN = i.CustomerGstinSnapshot,
+                    PlaceOfSupply = i.PlaceOfSupply,
+                    SupplyType = i.IsInterState ? "Inter-State (IGST)" : "Intra-State (CGST+SGST)",
                     Phone = i.CustomerPhoneSnapshot,
                     VehicleNo = i.VehicleNumberSnapshot,
                     VehicleName = i.VehicleNameSnapshot,
+                    TaxableValue = i.Subtotal - i.DiscountTotal,
                     PaidService = i.PaidServiceAmount,
-                    Tax = i.TaxTotal,
+                    CGST = i.IsInterState ? 0m : Math.Round(i.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero),
+                    SGST = i.IsInterState ? 0m : i.TaxTotal - Math.Round(i.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero),
+                    IGST = i.IsInterState ? i.TaxTotal : 0m,
+                    TotalTax = i.TaxTotal,
                     GrandTotal = i.GrandTotal,
                     Paid = i.AmountPaid,
                     Balance = i.BalanceDue

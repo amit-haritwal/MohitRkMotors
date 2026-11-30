@@ -198,6 +198,9 @@ namespace MohitRkMotors.Billing.Core.Models
             "E. & O. E.";
         public bool RequireOperatorPin { get; set; } = false;
         public string OperatorPinHash { get; set; } = string.Empty;
+        public string AdminPasswordHash { get; set; } = string.Empty;
+        public bool DeviceLockEnabled { get; set; } = true;
+        public string LicensedDeviceHash { get; set; } = string.Empty;
         public string LastBackupTimestamp { get; set; } = string.Empty;
         public string LastBackupStatus { get; set; } = "Never backed up";
     }

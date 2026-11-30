@@ -37,7 +37,6 @@
                     <Button Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />
                     <Button Content="Sales &amp; GST Reports" Click="NavReports_Click" Style="{StaticResource SidebarButton}" />
                     <Button Content="Backup &amp; Restore" Click="NavBackup_Click" Style="{StaticResource SidebarButton}" />
-                    <Button Content="Settings" Click="NavSettings_Click" Style="{StaticResource SidebarButton}" />
                 </StackPanel>
             </DockPanel>
         </Border>

@@ -426,10 +426,115 @@ namespace MohitRkMotors.Billing.App.Printing
                 var wrapper = new StackPanel();
                 wrapper.Children.Add(grid);
                 wrapper.Children.Add(summaryStack);
+
+                if (!isThermal && invoice.Items.Count > 0)
+                {
+                    wrapper.Children.Add(BuildHsnTaxSummaryTable(invoice, settings, Math.Max(7.0, fontSize - 1.0)));
+                }
                 return wrapper;
             }
 
             return grid;
+        }
+
+        private static UIElement BuildHsnTaxSummaryTable(Invoice invoice, BusinessSettings settings, double fontSize)
+        {
+            var groups = invoice.Items
+                .GroupBy(i => new
+                {
+                    Hsn = string.IsNullOrWhiteSpace(i.HsnSacSnapshot) ? "-" : i.HsnSacSnapshot.Trim(),
+                    Rate = i.TaxRate
+                })
+                .Select(g =>
+                {
+                    var tax = g.Sum(x => x.TaxAmount);
+                    var taxable = g.Sum(x => Math.Max(0m, x.LineTotal - x.TaxAmount));
+                    return new
+                    {
+                        g.Key.Hsn,
+                        g.Key.Rate,
+                        Taxable = taxable,
+                        Tax = tax
+                    };
+                })
+                .OrderBy(x => x.Hsn)
+                .ThenBy(x => x.Rate)
+                .ToList();
+
+            var container = new StackPanel { Margin = new Thickness(0, 6, 0, 2) };
+            container.Children.Add(new TextBlock
+            {
+                Text = "HSN / SAC Tax Breakup Summary",
+                FontSize = fontSize,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 2)
+            });
+
+            var hsnGrid = new Grid();
+            if (invoice.IsInterState)
+            {
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+
+                hsnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                AddBoxHeader(hsnGrid, 0, 0, "HSN/SAC", fontSize, TextAlignment.Center);
+                AddBoxHeader(hsnGrid, 0, 1, "Taxable Val", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 2, "IGST%", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 3, "IGST Amt", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 4, "Total Tax", fontSize, TextAlignment.Right);
+
+                for (var i = 0; i < groups.Count; i++)
+                {
+                    var g = groups[i];
+                    hsnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    AddBoxCell(hsnGrid, i + 1, 0, g.Hsn, fontSize, TextAlignment.Center);
+                    AddBoxCell(hsnGrid, i + 1, 1, $"{g.Taxable:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 2, $"{g.Rate:0.#}%", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 3, $"{g.Tax:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 4, $"{g.Tax:0.00}", fontSize, TextAlignment.Right);
+                }
+            }
+            else
+            {
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+                hsnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+
+                hsnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                AddBoxHeader(hsnGrid, 0, 0, "HSN/SAC", fontSize, TextAlignment.Center);
+                AddBoxHeader(hsnGrid, 0, 1, "Taxable Val", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 2, "CGST%", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 3, "CGST Amt", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 4, "SGST%", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 5, "SGST Amt", fontSize, TextAlignment.Right);
+                AddBoxHeader(hsnGrid, 0, 6, "Total Tax", fontSize, TextAlignment.Right);
+
+                for (var i = 0; i < groups.Count; i++)
+                {
+                    var g = groups[i];
+                    var halfRate = g.Rate / 2m;
+                    var cgst = Math.Round(g.Tax / 2m, 2, MidpointRounding.AwayFromZero);
+                    var sgst = g.Tax - cgst;
+                    hsnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    AddBoxCell(hsnGrid, i + 1, 0, g.Hsn, fontSize, TextAlignment.Center);
+                    AddBoxCell(hsnGrid, i + 1, 1, $"{g.Taxable:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 2, $"{halfRate:0.##}%", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 3, $"{cgst:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 4, $"{halfRate:0.##}%", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 5, $"{sgst:0.00}", fontSize, TextAlignment.Right);
+                    AddBoxCell(hsnGrid, i + 1, 6, $"{g.Tax:0.00}", fontSize, TextAlignment.Right);
+                }
+            }
+
+            container.Children.Add(hsnGrid);
+            return container;
         }
 
         private static UIElement BuildFooter(Invoice invoice, BusinessSettings settings, bool isThermal, bool isEstimate)

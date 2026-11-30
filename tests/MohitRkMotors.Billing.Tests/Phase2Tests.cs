@@ -266,5 +266,49 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual(18m, report.TaxBreakdown[0].TaxRate);
             Assert.AreEqual(360m, report.TaxBreakdown[0].TotalTax);
         }
+
+        [TestMethod]
+        public void DeviceLock_IndianStates_AndDeleteInvoice_WorkAsExpected()
+        {
+            // Device lock verification
+            var fp1 = DeviceLockService.GetCurrentDeviceFingerprint();
+            Assert.IsFalse(string.IsNullOrWhiteSpace(fp1));
+            var hash1 = DeviceLockService.HashDeviceFingerprint(fp1);
+            Assert.IsTrue(DeviceLockService.VerifyDevice(hash1, fp1));
+            Assert.IsFalse(DeviceLockService.VerifyDevice(hash1, "OTHER-DEVICE-FINGERPRINT"));
+            Assert.IsTrue(DeviceLockService.FormatDeviceCode(fp1).Contains("-"));
+
+            // IndianStates & GSTIN helpers
+            Assert.AreEqual("27-Maharashtra", IndianStates.FindByStateCode("27"));
+            Assert.IsTrue(IndianStates.IsInterStateSupply("08-Rajasthan", "27-Maharashtra"));
+            Assert.IsFalse(IndianStates.IsInterStateSupply("08-Rajasthan", "08-Rajasthan"));
+            Assert.IsTrue(IndianStates.IsValidGstinFormat("08AAACP1234A1Z5"));
+            Assert.IsFalse(IndianStates.IsValidGstinFormat("INVALID"));
+
+            // DeleteInvoice restores stock and removes bill completely
+            var settings = _settingsRepo.Load();
+            settings.EnableStockTracking = true;
+            _settingsRepo.Save(settings);
+
+            var item = new Item { ItemCode = "DEL-01", Name = "Spark Plug", SellingPrice = 200m, StockQuantity = 10m };
+            item.ItemId = _itemRepo.Save(item);
+
+            var inv = new Invoice
+            {
+                BillType = BillType.Estimate,
+                CustomerNameSnapshot = "Delete Test",
+                VehicleNumberSnapshot = "RJ14DEL001",
+                AmountPaid = 200m
+            };
+            inv.Items.Add(new InvoiceItem { ItemId = item.ItemId, ItemCodeSnapshot = item.ItemCode, DescriptionSnapshot = item.Name, Quantity = 3m, UnitPrice = 200m });
+            InvoiceCalculator.CalculateInvoice(inv, settings.TaxMode, settings.DiscountStage, false);
+            var saved = _invoiceRepo.CreateInvoice(inv, settings);
+
+            Assert.AreEqual(7m, _itemRepo.GetById(item.ItemId).StockQuantity);
+            _invoiceRepo.DeleteInvoice(saved.InvoiceId, restoreStock: true);
+
+            Assert.IsNull(_invoiceRepo.GetById(saved.InvoiceId));
+            Assert.AreEqual(10m, _itemRepo.GetById(item.ItemId).StockQuantity);
+        }
     }
 }

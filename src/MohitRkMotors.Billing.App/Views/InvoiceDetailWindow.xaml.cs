@@ -218,6 +218,44 @@ namespace MohitRkMotors.Billing.App.Views
             }
         }
 
+        private void DeleteBill_Click(object sender, RoutedEventArgs e)
+        {
+            if (Owner is MainWindow mainShell)
+            {
+                if (!mainShell.VerifyAdminAccess($"permanently delete bill {_invoice.InvoiceNumber}", this))
+                    return;
+            }
+            else if (!string.IsNullOrWhiteSpace(_ctx.Settings.AdminPasswordHash))
+            {
+                var auth = new PinPromptWindow(
+                    secret => SecurityHelper.VerifySecret(secret, _ctx.Settings.AdminPasswordHash),
+                    "Admin Authorization",
+                    $"Enter Admin Password to delete bill {_invoice.InvoiceNumber}:",
+                    "Authorize")
+                { Owner = this };
+                if (auth.ShowDialog() != true) return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"Permanently DELETE bill {_invoice.InvoiceNumber} ({_invoice.CustomerNameSnapshot})?\n\nThis removes the bill, its items, and payment records forever. Stock (if tracked) will be restored.",
+                "Confirm Permanent Delete",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                _ctx.InvoiceRepo.DeleteInvoice(_invoice.InvoiceId, _ctx.Settings.EnableStockTracking);
+                MessageBox.Show($"Bill {_invoice.InvoiceNumber} permanently deleted.", "Deleted", MessageBoxButton.OK, MessageBoxImage.Information);
+                DialogResult = true;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void IssueCreditNote_Click(object sender, RoutedEventArgs e)
         {
             if (!decimal.TryParse(CreditAmountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var amt) || amt <= 0m)

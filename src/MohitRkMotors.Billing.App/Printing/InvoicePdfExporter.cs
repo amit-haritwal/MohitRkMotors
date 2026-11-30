@@ -242,6 +242,47 @@ namespace MohitRkMotors.Billing.App.Printing
                 gfx.DrawString($"Grand Total: {cur}{invoice.GrandTotal:0.00}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 14), XStringFormats.TopRight); y += 14;
                 gfx.DrawString($"Amount in Words: {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopLeft);
                 y += 14;
+
+                if (!isThermal && invoice.Items.Count > 0)
+                {
+                    var hsnGroups = invoice.Items
+                        .GroupBy(i => new
+                        {
+                            Hsn = string.IsNullOrWhiteSpace(i.HsnSacSnapshot) ? "-" : i.HsnSacSnapshot.Trim(),
+                            Rate = i.TaxRate
+                        })
+                        .Select(g => new
+                        {
+                            g.Key.Hsn,
+                            g.Key.Rate,
+                            Taxable = g.Sum(x => Math.Max(0m, x.LineTotal - x.TaxAmount)),
+                            Tax = g.Sum(x => x.TaxAmount)
+                        })
+                        .OrderBy(x => x.Hsn)
+                        .ThenBy(x => x.Rate)
+                        .ToList();
+
+                    gfx.DrawString("HSN / SAC Tax Breakup Summary:", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 11), XStringFormats.TopLeft);
+                    y += 11;
+                    foreach (var g in hsnGroups)
+                    {
+                        string hsnLine;
+                        if (invoice.IsInterState)
+                        {
+                            hsnLine = $"HSN {g.Hsn}  |  Taxable: {cur}{g.Taxable:0.00}  |  IGST ({g.Rate:0.#}%): {cur}{g.Tax:0.00}  |  Total Tax: {cur}{g.Tax:0.00}";
+                        }
+                        else
+                        {
+                            var halfRate = g.Rate / 2m;
+                            var cgst = Math.Round(g.Tax / 2m, 2, MidpointRounding.AwayFromZero);
+                            var sgst = g.Tax - cgst;
+                            hsnLine = $"HSN {g.Hsn}  |  Taxable: {cur}{g.Taxable:0.00}  |  CGST ({halfRate:0.##}%): {cur}{cgst:0.00}  |  SGST ({halfRate:0.##}%): {cur}{sgst:0.00}";
+                        }
+                        gfx.DrawString(hsnLine, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 10), XStringFormats.TopLeft);
+                        y += 10;
+                    }
+                    y += 4;
+                }
             }
 
             // Terms & Signatory

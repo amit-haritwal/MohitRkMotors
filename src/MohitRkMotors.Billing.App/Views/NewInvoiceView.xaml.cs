@@ -129,7 +129,9 @@ namespace MohitRkMotors.Billing.App.Views
             InvoiceDatePicker.SelectedDate = DateTime.Today;
             BillTypeCombo.SelectedIndex = _ctx.Settings.DefaultBillType == BillType.TaxInvoice ? 1 : 0;
             InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, DateTime.Today, GetSelectedBillType());
-            PlaceOfSupplyBox.Text = _ctx.Settings.BusinessStateCodeAndName;
+            PlaceOfSupplyCombo.ItemsSource = IndianStates.All;
+            PlaceOfSupplyCombo.Text = _ctx.Settings.BusinessStateCodeAndName;
+            InterStateCheck.IsChecked = false;
             PaymentPanel.Visibility = _ctx.Settings.EnablePaymentTracking ? Visibility.Visible : Visibility.Collapsed;
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
@@ -516,9 +518,9 @@ namespace MohitRkMotors.Billing.App.Views
                 KilometersSnapshot = KilometersBox.Text?.Trim() ?? string.Empty,
                 VehicleNameSnapshot = VehicleNameBox.Text?.Trim() ?? string.Empty,
                 CustomerAddressSnapshot = AddressBox.Text?.Trim() ?? string.Empty,
-                CustomerGstinSnapshot = billType == BillType.TaxInvoice ? (CustomerGstinBox.Text?.Trim() ?? string.Empty) : string.Empty,
+                CustomerGstinSnapshot = billType == BillType.TaxInvoice ? (CustomerGstinBox.Text?.Trim().ToUpperInvariant() ?? string.Empty) : string.Empty,
                 PlaceOfSupply = billType == BillType.TaxInvoice
-                    ? (string.IsNullOrWhiteSpace(PlaceOfSupplyBox.Text) ? _ctx.Settings.BusinessStateCodeAndName : PlaceOfSupplyBox.Text.Trim())
+                    ? (string.IsNullOrWhiteSpace(PlaceOfSupplyCombo.Text) ? _ctx.Settings.BusinessStateCodeAndName : PlaceOfSupplyCombo.Text.Trim())
                     : string.Empty,
                 IsInterState = billType == BillType.TaxInvoice && InterStateCheck.IsChecked == true,
                 Notes = NotesBox.Text?.Trim() ?? string.Empty,
@@ -582,6 +584,29 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 _isRecalculating = false;
             }
+        }
+
+        private void CustomerGstinBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            var gstin = CustomerGstinBox.Text?.Trim() ?? string.Empty;
+            if (gstin.Length >= 2)
+            {
+                var matchedState = IndianStates.FindByStateCode(gstin.Substring(0, 2));
+                if (!string.IsNullOrEmpty(matchedState))
+                {
+                    PlaceOfSupplyCombo.Text = matchedState;
+                    InterStateCheck.IsChecked = IndianStates.IsInterStateSupply(_ctx.Settings.BusinessStateCodeAndName, matchedState);
+                }
+            }
+        }
+
+        private void PlaceOfSupplyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            var pos = (PlaceOfSupplyCombo.SelectedItem as string) ?? PlaceOfSupplyCombo.Text;
+            if (!string.IsNullOrWhiteSpace(pos))
+                InterStateCheck.IsChecked = IndianStates.IsInterStateSupply(_ctx.Settings.BusinessStateCodeAndName, pos);
         }
 
         private Invoice SaveCurrentInvoice()

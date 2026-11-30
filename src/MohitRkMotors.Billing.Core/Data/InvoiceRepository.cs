@@ -697,6 +697,48 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
+        public void DeleteInvoice(long invoiceId, bool restoreStock, string actingUser = "Operator")
+        {
+            var invoice = GetById(invoiceId);
+            if (invoice == null) throw new InvalidOperationException("Invoice not found.");
+
+            var nowUtc = DateTime.UtcNow.ToString("o");
+            using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    if (restoreStock && invoice.Status != InvoiceStatus.Cancelled)
+                    {
+                        foreach (var line in invoice.Items)
+                        {
+                            if (line.ItemId.HasValue)
+                                AdjustItemStock(conn, tx, line.ItemId.Value, line.Quantity, nowUtc);
+                        }
+                    }
+
+                    foreach (var sql in new[]
+                    {
+                        "DELETE FROM CreditNotes WHERE OriginalInvoiceId = @id;",
+                        "DELETE FROM Payments WHERE InvoiceId = @id;",
+                        "DELETE FROM InvoiceItems WHERE InvoiceId = @id;",
+                        "DELETE FROM Invoices WHERE InvoiceId = @id;"
+                    })
+                    {
+                        using (var cmd = new SQLiteCommand(sql, conn, tx))
+                        {
+                            cmd.Parameters.AddWithValue("@id", invoiceId);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+
+                    AuditRepository.Log(conn, tx, "DeleteInvoice", "Invoice", invoice.InvoiceNumber,
+                        $"Deleted bill {invoice.InvoiceNumber} (Total={invoice.GrandTotal:0.00}, RestoreStock={restoreStock})", actingUser);
+                    tx.Commit();
+                }
+            }
+        }
+
         public CreditNote IssueCreditNote(long invoiceId, decimal amount, string reason, string actingUser = "Operator")
         {
             if (amount <= 0m) throw new ArgumentException("Credit note amount must be greater than zero.");

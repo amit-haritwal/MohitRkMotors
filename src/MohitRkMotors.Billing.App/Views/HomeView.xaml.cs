@@ -31,12 +31,6 @@ namespace MohitRkMotors.Billing.App.Views
             TodayTotalText.Text = $"{_ctx.Settings.CurrencySymbol}{summary.TodayBilledTotal:0.00}";
             LatestInvoiceText.Text = summary.LatestInvoiceNumber;
             BackupStatusText.Text = summary.LastBackupStatus;
-            var lowStockNote = (_ctx.Settings.EnableStockTracking && summary.LowStockItemCount > 0)
-                ? $"  |  {summary.LowStockItemCount} low-stock!"
-                : string.Empty;
-            DbIndicatorText.Text = summary.DatabaseHealthy
-                ? $"Database: Healthy ({summary.ActiveItemCount} items){lowStockNote}"
-                : "Database: Attention Needed";
         }
 
         private void NewInvoice_Click(object sender, RoutedEventArgs e) => _shell.NavigateNewInvoice();

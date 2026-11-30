@@ -62,8 +62,10 @@
                     </Grid>
 
                     <StackPanel Grid.Column="6" Orientation="Horizontal">
-                        <Button Content="Open / Print" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="OpenSelected_Click" />
-                        <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Click="ExportSelected_Click" />
+                        <Button Content="Open / Print" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="OpenSelected_Click" />
+                        <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="ExportSelected_Click" />
+                        <Button Content="Export Excel" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="ExportExcelSelected_Click" />
+                        <Button Content="Delete" Style="{StaticResource DangerButton}" Click="DeleteSelected_Click" />
                     </StackPanel>
                 </Grid>
 
@@ -90,14 +92,16 @@
                         <ComboBoxItem Content="GST Tax Invoice" Tag="GstInvoiceOnly" />
                     </ComboBox>
 
-                    <Button Content="Reset Filters" Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="0,2,0,2" Click="ClearFilter_Click" />
+                    <Button Content="Reset Filters" Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="0,2,10,2" Click="ClearFilter_Click" />
+                    <Button Content="Select All" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,2,8,2" Click="SelectAll_Click" />
+                    <TextBlock x:Name="SelectionSummaryText" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="#1E40AF" Margin="0,2,0,2" />
                 </WrapPanel>
             </StackPanel>
         </Border>
 
         <!-- Latest & Matching Bills Table -->
         <Border Grid.Row="1" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="8">
-            <DataGrid x:Name="BillsGrid" IsReadOnly="True" MouseDoubleClick="BillsGrid_MouseDoubleClick">
+            <DataGrid x:Name="BillsGrid" IsReadOnly="True" SelectionMode="Extended" SelectionChanged="BillsGrid_SelectionChanged" MouseDoubleClick="BillsGrid_MouseDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Bill / Inv No." Binding="{Binding InvoiceNumber}" Width="0.95*" />
                     <DataGridTextColumn Header="Variant" Binding="{Binding BillType}" Width="0.75*" />

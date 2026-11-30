@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Printing;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using MohitRkMotors.Billing.App.Printing;
 using MohitRkMotors.Billing.App.Services;
 using MohitRkMotors.Billing.Core.Models;
 using MohitRkMotors.Billing.Core.Services;
@@ -20,24 +23,45 @@ namespace MohitRkMotors.Billing.App.Views
             _ctx = ctx;
             _shell = shell;
             InitializeComponent();
+            StateCombo.ItemsSource = IndianStates.All;
             LoadPrinters();
             LoadSettings();
+            LoadStatusPanel();
         }
 
         private void LoadPrinters()
         {
+            PrinterCombo.Items.Clear();
+            TestPrinterCombo.Items.Clear();
             PrinterCombo.Items.Add(string.Empty);
+
+            var queues = new List<string>();
             try
             {
                 using (var server = new LocalPrintServer())
                 {
                     foreach (var q in server.GetPrintQueues())
                     {
+                        queues.Add(q.FullName);
                         PrinterCombo.Items.Add(q.FullName);
+                        TestPrinterCombo.Items.Add(q.FullName);
                     }
                 }
             }
             catch { }
+
+            if (queues.Count == 0)
+            {
+                PrinterStatusText.Text = "No local Windows printers detected.";
+            }
+            else
+            {
+                PrinterStatusText.Text = $"{queues.Count} printer(s) detected on this Windows device.";
+                var preferred = !string.IsNullOrWhiteSpace(_ctx.Settings.DefaultPrinter) && queues.Contains(_ctx.Settings.DefaultPrinter)
+                    ? _ctx.Settings.DefaultPrinter
+                    : queues[0];
+                TestPrinterCombo.SelectedItem = preferred;
+            }
         }
 
         private void LoadSettings()
@@ -57,7 +81,7 @@ namespace MohitRkMotors.Billing.App.Views
             EmailBox.Text = s.Email;
             AddressBox.Text = s.Address;
             GstinBox.Text = s.GSTIN;
-            StateBox.Text = s.BusinessStateCodeAndName;
+            StateCombo.Text = s.BusinessStateCodeAndName;
             DefaultSacBox.Text = s.DefaultServiceSacCode;
             LogoPathBox.Text = s.LogoPath;
 
@@ -84,7 +108,32 @@ namespace MohitRkMotors.Billing.App.Views
             StockTrackingCheck.IsChecked = s.EnableStockTracking;
             AutoDailyBackupCheck.IsChecked = s.AutoDailyBackupEnabled;
             BackupRetentionBox.Text = s.AutoBackupRetentionCount.ToString(CultureInfo.InvariantCulture);
+
+            DeviceLockCheck.IsChecked = s.DeviceLockEnabled;
             RequirePinCheck.IsChecked = s.RequireOperatorPin;
+        }
+
+        private void LoadStatusPanel()
+        {
+            var summary = _ctx.InvoiceRepo.GetDashboardSummary(_ctx.Settings);
+            StatusDbHealthText.Text = summary.DatabaseHealthy
+                ? "Database Status: Healthy (Connected Locally)"
+                : "Database Status: Attention Needed";
+            StatusDbHealthText.Foreground = summary.DatabaseHealthy
+                ? System.Windows.Media.Brushes.DarkGreen
+                : System.Windows.Media.Brushes.DarkRed;
+
+            StatusDbPathText.Text = $"Database File: {_ctx.Paths.DatabasePath}";
+            StatusStatsText.Text = $"Active Catalogue Items: {summary.ActiveItemCount}   |   Low-Stock Items: {summary.LowStockItemCount}   |   Latest Bill: {summary.LatestInvoiceNumber}";
+            StatusBackupText.Text = $"Last Backup: {summary.LastBackupStatus}";
+
+            var fp = DeviceLockService.GetCurrentDeviceFingerprint();
+            var code = DeviceLockService.FormatDeviceCode(fp);
+            var verified = DeviceLockService.VerifyDevice(_ctx.Settings.LicensedDeviceHash, fp);
+            DeviceLockStatusText.Text = _ctx.Settings.DeviceLockEnabled
+                ? (verified ? "Single-Device Lock: Active & Verified" : "Single-Device Lock: Not Bound to This Device")
+                : "Single-Device Lock: Disabled";
+            DeviceIdText.Text = $"Current Device ID: {code}";
         }
 
         private void BrowseLogo_Click(object sender, RoutedEventArgs e)
@@ -92,6 +141,107 @@ namespace MohitRkMotors.Billing.App.Views
             var dlg = new OpenFileDialog { Filter = "Image Files (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp" };
             if (dlg.ShowDialog() == true)
                 LogoPathBox.Text = dlg.FileName;
+        }
+
+        private void RefreshPrinters_Click(object sender, RoutedEventArgs e)
+        {
+            LoadPrinters();
+        }
+
+        private void RebindDevice_Click(object sender, RoutedEventArgs e)
+        {
+            var fp = DeviceLockService.GetCurrentDeviceFingerprint();
+            var code = DeviceLockService.FormatDeviceCode(fp);
+            _ctx.Settings.LicensedDeviceHash = DeviceLockService.HashDeviceFingerprint(fp);
+            _ctx.Settings.DeviceLockEnabled = true;
+            DeviceLockCheck.IsChecked = true;
+            _ctx.SettingsRepo.UpdateSetting(nameof(BusinessSettings.LicensedDeviceHash), _ctx.Settings.LicensedDeviceHash);
+            _ctx.SettingsRepo.UpdateSetting(nameof(BusinessSettings.DeviceLockEnabled), bool.TrueString);
+            _ctx.AuditRepo.Log("RebindDevice", "License", code, "Device license re-bound to current machine");
+            LoadStatusPanel();
+            MessageBox.Show($"Installation bound to current device:\n{code}", "Device Bound", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void TestPrintEstimate_Click(object sender, RoutedEventArgs e) => RunTestPrint(BillType.Estimate);
+
+        private void TestPrintGst_Click(object sender, RoutedEventArgs e) => RunTestPrint(BillType.TaxInvoice);
+
+        private void RunTestPrint(BillType billType)
+        {
+            var selectedPrinter = TestPrinterCombo.SelectedItem?.ToString();
+            if (string.IsNullOrWhiteSpace(selectedPrinter))
+            {
+                MessageBox.Show("Please select a printer first (or check Windows printer setup).", "No Printer Selected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var sample = BuildSampleInvoice(billType);
+            try
+            {
+                if (InvoiceDocumentBuilder.PrintInvoice(sample, _ctx.Settings, showDialog: false, overridePrinterName: selectedPrinter))
+                {
+                    MessageBox.Show($"Sample {(billType == BillType.Estimate ? "Kachha Estimate" : "GST Tax Invoice")} sent to:\n{selectedPrinter}", "Test Print Sent", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                _ctx.Logger.LogError("TestPrint", ex);
+                MessageBox.Show($"Test print failed: {ex.Message}", "Printer Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private Invoice BuildSampleInvoice(BillType billType)
+        {
+            var isGst = billType == BillType.TaxInvoice;
+            var items = new List<InvoiceItem>
+            {
+                new InvoiceItem
+                {
+                    ItemCodeSnapshot = "OIL-5W30",
+                    DescriptionSnapshot = "Sample Engine Oil 5W30 (4L)",
+                    HsnSacSnapshot = "2710",
+                    Quantity = 1,
+                    Unit = "Can",
+                    UnitPrice = 2000m,
+                    TaxRate = isGst ? 18m : 0m,
+                    TaxAmount = isGst ? 360m : 0m,
+                    LineTotal = isGst ? 2360m : 2000m
+                },
+                new InvoiceItem
+                {
+                    ItemCodeSnapshot = "LAB-SVC",
+                    DescriptionSnapshot = "Sample General Service & Inspection",
+                    HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
+                    Quantity = 1,
+                    Unit = "Job",
+                    UnitPrice = 1000m,
+                    TaxRate = isGst ? 18m : 0m,
+                    TaxAmount = isGst ? 180m : 0m,
+                    LineTotal = isGst ? 1180m : 1000m
+                }
+            };
+
+            return new Invoice
+            {
+                InvoiceNumber = isGst ? "TEST-GST/0000" : "TEST-0000",
+                InvoiceDate = DateTime.Now,
+                CustomerNameSnapshot = "SAMPLE TEST CUSTOMER",
+                CustomerPhoneSnapshot = "9999999999",
+                CustomerAddressSnapshot = "Jaipur, Rajasthan",
+                CustomerGstinSnapshot = isGst ? "08AAAAA0000A1Z5" : string.Empty,
+                VehicleNumberSnapshot = "RJ14TEST0001",
+                VehicleNameSnapshot = "Sample Vehicle",
+                KilometersSnapshot = "25000",
+                PlaceOfSupply = _ctx.Settings.BusinessStateCodeAndName,
+                IsInterState = false,
+                BillType = billType,
+                Status = InvoiceStatus.Final,
+                Subtotal = 3000m,
+                TaxTotal = isGst ? 540m : 0m,
+                GrandTotal = isGst ? 3540m : 3000m,
+                Notes = "TEST PRINT — NOT SAVED IN DATABASE",
+                Items = items
+            };
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -117,6 +267,17 @@ namespace MohitRkMotors.Billing.App.Views
                 return;
             }
 
+            var gstin = GstinBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
+            if (!string.IsNullOrEmpty(gstin) && !IndianStates.IsValidGstinFormat(gstin))
+            {
+                var proceed = MessageBox.Show(
+                    "The Business GSTIN does not match standard 15-character GSTIN format (e.g. 08AAAAA0000A1Z5). Save anyway?",
+                    "GSTIN Format Check",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (proceed != MessageBoxResult.Yes) return;
+            }
+
             var s = _ctx.Settings;
             s.BusinessName = string.IsNullOrWhiteSpace(BusinessNameBox.Text) ? "R. K. Motors" : BusinessNameBox.Text.Trim();
             s.BusinessTagline = TaglineBox.Text?.Trim() ?? string.Empty;
@@ -129,8 +290,8 @@ namespace MohitRkMotors.Billing.App.Views
             s.Phone = PhoneBox.Text?.Trim() ?? string.Empty;
             s.Email = EmailBox.Text?.Trim() ?? string.Empty;
             s.Address = AddressBox.Text?.Trim() ?? string.Empty;
-            s.GSTIN = GstinBox.Text?.Trim() ?? string.Empty;
-            s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateBox.Text) ? "08-Rajasthan" : StateBox.Text.Trim();
+            s.GSTIN = gstin;
+            s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateCombo.Text) ? "08-Rajasthan" : StateCombo.Text.Trim();
             s.DefaultServiceSacCode = string.IsNullOrWhiteSpace(DefaultSacBox.Text) ? "9987" : DefaultSacBox.Text.Trim();
             s.LogoPath = LogoPathBox.Text?.Trim() ?? string.Empty;
 
@@ -158,6 +319,18 @@ namespace MohitRkMotors.Billing.App.Views
             s.AutoDailyBackupEnabled = AutoDailyBackupCheck.IsChecked == true;
             s.AutoBackupRetentionCount = retention;
 
+            s.DeviceLockEnabled = DeviceLockCheck.IsChecked == true;
+            if (!string.IsNullOrEmpty(NewAdminPwdBox.Password))
+            {
+                if (NewAdminPwdBox.Password.Length < 4)
+                {
+                    MessageBox.Show("Admin Password must be at least 4 characters.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                s.AdminPasswordHash = SecurityHelper.HashSecret(NewAdminPwdBox.Password);
+                NewAdminPwdBox.Clear();
+            }
+
             var requirePin = RequirePinCheck.IsChecked == true;
             if (!string.IsNullOrEmpty(NewPinBox.Password))
             {
@@ -172,8 +345,9 @@ namespace MohitRkMotors.Billing.App.Views
             s.RequireOperatorPin = requirePin;
 
             _ctx.SettingsRepo.Save(s);
-            _ctx.AuditRepo.Log("UpdateSettings", "AppSettings", "Settings", "Updated business & print settings");
+            _ctx.AuditRepo.Log("UpdateSettings", "AppSettings", "Settings", "Updated business, GST, security & print settings");
             _shell.RefreshShellHeader();
+            LoadStatusPanel();
             _shell.SetStatus("Settings saved successfully");
             MessageBox.Show("Settings saved.", "Settings", MessageBoxButton.OK, MessageBoxImage.Information);
         }

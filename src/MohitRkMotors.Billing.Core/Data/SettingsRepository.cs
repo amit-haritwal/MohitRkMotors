@@ -88,6 +88,9 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.TermsAndConditions = GetString(dict, nameof(settings.TermsAndConditions), settings.TermsAndConditions);
             settings.RequireOperatorPin = GetBool(dict, nameof(settings.RequireOperatorPin), settings.RequireOperatorPin);
             settings.OperatorPinHash = GetString(dict, nameof(settings.OperatorPinHash), settings.OperatorPinHash);
+            settings.AdminPasswordHash = GetString(dict, nameof(settings.AdminPasswordHash), settings.AdminPasswordHash);
+            settings.DeviceLockEnabled = GetBool(dict, nameof(settings.DeviceLockEnabled), settings.DeviceLockEnabled);
+            settings.LicensedDeviceHash = GetString(dict, nameof(settings.LicensedDeviceHash), settings.LicensedDeviceHash);
             settings.LastBackupTimestamp = GetString(dict, nameof(settings.LastBackupTimestamp), settings.LastBackupTimestamp);
             settings.LastBackupStatus = GetString(dict, nameof(settings.LastBackupStatus), settings.LastBackupStatus);
 
@@ -143,6 +146,9 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.TermsAndConditions)] = settings.TermsAndConditions ?? string.Empty,
                 [nameof(settings.RequireOperatorPin)] = settings.RequireOperatorPin.ToString(),
                 [nameof(settings.OperatorPinHash)] = settings.OperatorPinHash ?? string.Empty,
+                [nameof(settings.AdminPasswordHash)] = settings.AdminPasswordHash ?? string.Empty,
+                [nameof(settings.DeviceLockEnabled)] = settings.DeviceLockEnabled.ToString(),
+                [nameof(settings.LicensedDeviceHash)] = settings.LicensedDeviceHash ?? string.Empty,
                 [nameof(settings.LastBackupTimestamp)] = settings.LastBackupTimestamp ?? string.Empty,
                 [nameof(settings.LastBackupStatus)] = settings.LastBackupStatus ?? "Never backed up"
             };

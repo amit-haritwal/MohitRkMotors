@@ -30,7 +30,8 @@
                     <Button Content="Print Dialog..." Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="PrintWithDialog_Click" />
                     <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="ExportPdf_Click" />
                     <Button Content="Share WhatsApp / Email" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="Share_Click" />
-                    <Button x:Name="CancelBillBtn" Content="Cancel Bill" Style="{StaticResource DangerButton}" Margin="0,2,0,2" Click="CancelBill_Click" />
+                    <Button x:Name="CancelBillBtn" Content="Cancel Bill" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="CancelBill_Click" />
+                    <Button x:Name="DeleteBillBtn" Content="Delete Bill" Style="{StaticResource DangerButton}" Margin="0,2,0,2" Click="DeleteBill_Click" />
                 </WrapPanel>
             </StackPanel>
         </Border>

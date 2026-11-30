@@ -2,6 +2,8 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using MohitRkMotors.Billing.App.Services;
+using MohitRkMotors.Billing.Core.Models;
+using MohitRkMotors.Billing.Core.Services;
 
 namespace MohitRkMotors.Billing.App.Views
 {
@@ -72,10 +74,40 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus("Backup & restore");
         }
 
+        public bool VerifyAdminAccess(string actionDescription, Window owner = null)
+        {
+            _ctx.ReloadSettings();
+            if (string.IsNullOrWhiteSpace(_ctx.Settings.AdminPasswordHash))
+            {
+                var setupDialog = PinPromptWindow.CreateSetupDialog(
+                    "Set Admin Password",
+                    $"Create an Admin Password before accessing {actionDescription}:");
+                setupDialog.Owner = owner ?? this;
+                if (setupDialog.ShowDialog() != true)
+                    return false;
+
+                _ctx.Settings.AdminPasswordHash = SecurityHelper.HashSecret(setupDialog.EnteredSecret);
+                _ctx.SettingsRepo.UpdateSetting(nameof(BusinessSettings.AdminPasswordHash), _ctx.Settings.AdminPasswordHash);
+                _ctx.AuditRepo.Log("AdminPasswordSet", "Security", "Admin", "Initial admin password configured");
+                return true;
+            }
+
+            var authDialog = new PinPromptWindow(
+                secret => SecurityHelper.VerifySecret(secret, _ctx.Settings.AdminPasswordHash),
+                "Admin Authorization",
+                $"Enter Admin Password to {actionDescription}:",
+                "Unlock");
+            authDialog.Owner = owner ?? this;
+            return authDialog.ShowDialog() == true;
+        }
+
         public void NavigateSettings()
         {
+            if (!VerifyAdminAccess("open Settings & System Status"))
+                return;
+
             MainContent.Content = new SettingsView(_ctx, this);
-            SetStatus("Business & printer settings");
+            SetStatus("Protected Settings & System Status");
         }
 
         private void NavHome_Click(object sender, RoutedEventArgs e) => NavigateHome();
@@ -85,11 +117,15 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
         private void NavBackup_Click(object sender, RoutedEventArgs e) => NavigateBackup();
-        private void NavSettings_Click(object sender, RoutedEventArgs e) => NavigateSettings();
 
         private void Window_KeyDown(object sender, KeyEventArgs e)
         {
-            if (Keyboard.Modifiers == ModifierKeys.Control)
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.S)
+            {
+                NavigateSettings();
+                e.Handled = true;
+            }
+            else if (Keyboard.Modifiers == ModifierKeys.Control)
             {
                 if (e.Key == Key.N) { NavigateNewInvoice(); e.Handled = true; }
                 else if (e.Key == Key.H) { NavigateBillsHistorySearch(focusSearch: false); e.Handled = true; }
