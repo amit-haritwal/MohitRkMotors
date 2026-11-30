@@ -33,7 +33,8 @@ namespace MohitRkMotors.Billing.Core.Models
         A4 = 0,
         A5 = 1,
         Thermal80mm = 2,
-        Thermal58mm = 3
+        Thermal58mm = 3,
+        A3 = 4
     }
 
     public enum InvoiceSearchType

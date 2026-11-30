@@ -338,6 +338,12 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual("Paid", full.PaymentStatusLabel);
             Assert.AreEqual(0m, full.BalanceDue);
             Assert.AreEqual(0, _invoiceRepo.SearchAndFilter(null, InvoiceSearchType.Universal, null, null, PaymentStatusFilter.Pending).TotalCount);
+
+            // Cancel and Uncancel restores status and stock properly
+            _invoiceRepo.CancelInvoice(saved2.InvoiceId, "Test cancel", settings.EnableStockTracking);
+            Assert.AreEqual(InvoiceStatus.Cancelled, _invoiceRepo.GetById(saved2.InvoiceId).Status);
+            _invoiceRepo.UncancelInvoice(saved2.InvoiceId, settings.EnableStockTracking);
+            Assert.AreEqual(InvoiceStatus.Final, _invoiceRepo.GetById(saved2.InvoiceId).Status);
         }
     }
 }

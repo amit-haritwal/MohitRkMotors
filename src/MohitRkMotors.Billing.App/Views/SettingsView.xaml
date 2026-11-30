@@ -203,6 +203,7 @@
                                     <StackPanel Grid.Row="8" Grid.Column="0">
                                         <TextBlock Text="Paper Size" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="PaperSizeCombo">
+                                            <ComboBoxItem Content="A3" Tag="A3" />
                                             <ComboBoxItem Content="A4" Tag="A4" />
                                             <ComboBoxItem Content="A5" Tag="A5" />
                                             <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />

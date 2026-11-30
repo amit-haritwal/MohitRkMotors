@@ -18,6 +18,7 @@ namespace MohitRkMotors.Billing.App.Views
     {
         private Invoice _invoice;
         private readonly AppContextService _ctx;
+        private readonly bool _isUiReady;
 
         public InvoiceDetailWindow(Invoice invoice, AppContextService ctx)
         {
@@ -26,8 +27,70 @@ namespace MohitRkMotors.Billing.App.Views
 
             InitializeComponent();
             LoadPrinters();
+            SelectPaperSize(_ctx.Settings.PaperSize);
+            _isUiReady = true;
             RefreshView();
             Loaded += (s, e) => PreviewViewer.FitToWidth();
+        }
+
+        private void SelectPaperSize(PaperSizeOption size)
+        {
+            var tag = size.ToString();
+            foreach (ComboBoxItem item in PaperSizeSelectorCombo.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal))
+                {
+                    PaperSizeSelectorCombo.SelectedItem = item;
+                    return;
+                }
+            }
+            PaperSizeSelectorCombo.SelectedIndex = 1; // A4 fallback
+        }
+
+        private PaperSizeOption GetSelectedPaperSize()
+        {
+            var tag = (PaperSizeSelectorCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            return Enum.TryParse<PaperSizeOption>(tag, out var parsed) ? parsed : _ctx.Settings.PaperSize;
+        }
+
+        private BusinessSettings BuildEffectiveSettings()
+        {
+            var s = _ctx.Settings;
+            var selectedPaper = GetSelectedPaperSize();
+            if (selectedPaper == s.PaperSize) return s;
+
+            return new BusinessSettings
+            {
+                BusinessName = s.BusinessName,
+                BusinessTagline = s.BusinessTagline,
+                InvocationText = s.InvocationText,
+                DocumentTitle = s.DocumentTitle,
+                DefaultBillType = s.DefaultBillType,
+                LeftContactName = s.LeftContactName,
+                LeftContactPhone = s.LeftContactPhone,
+                RightContactName = s.RightContactName,
+                RightContactPhone = s.RightContactPhone,
+                Address = s.Address,
+                Phone = s.Phone,
+                Email = s.Email,
+                GSTIN = s.GSTIN,
+                BusinessStateCodeAndName = s.BusinessStateCodeAndName,
+                DefaultServiceSacCode = s.DefaultServiceSacCode,
+                LogoPath = s.LogoPath,
+                CurrencySymbol = s.CurrencySymbol,
+                DateFormat = s.DateFormat,
+                PaperSize = selectedPaper,
+                DefaultPrinter = s.DefaultPrinter,
+                EnablePaymentTracking = s.EnablePaymentTracking,
+                TermsAndConditions = s.TermsAndConditions
+            };
+        }
+
+        private void PaperSizeSelectorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, BuildEffectiveSettings());
+            PreviewViewer.FitToWidth();
         }
 
         private void LoadPrinters()
@@ -62,7 +125,7 @@ namespace MohitRkMotors.Billing.App.Views
         {
             TitleText.Text = $"{(_invoice.BillType == BillType.Estimate ? "Estimate" : "GST Invoice")} #{_invoice.InvoiceNumber} — {_invoice.CustomerNameSnapshot}";
             StatusBadgeText.Text = $"[{_invoice.Status}] (Print Preview)";
-            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, _ctx.Settings);
+            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, BuildEffectiveSettings());
 
             var cur = _ctx.Settings.CurrencySymbol;
             PaymentSummaryText.Text =
@@ -96,7 +159,8 @@ namespace MohitRkMotors.Billing.App.Views
             }
 
             var isCancelled = _invoice.Status == InvoiceStatus.Cancelled;
-            CancelBillBtn.IsEnabled = !isCancelled;
+            CancelBillBtn.Content = isCancelled ? "Uncancel Bill" : "Cancel Bill";
+            CancelBillBtn.IsEnabled = true;
             MarkFullPaidBtn.IsEnabled = !isCancelled && _invoice.BalanceDue > 0.009m;
             MarkUnpaidBtn.IsEnabled = !isCancelled && _invoice.AmountPaid > 0.009m;
             AddPaymentBtn.IsEnabled = !isCancelled;
@@ -116,9 +180,9 @@ namespace MohitRkMotors.Billing.App.Views
             try
             {
                 var selectedPrinter = PrinterSelectorCombo.SelectedItem?.ToString();
-                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: false, overridePrinterName: selectedPrinter))
+                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, BuildEffectiveSettings(), showDialog: false, overridePrinterName: selectedPrinter))
                 {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed to {selectedPrinter ?? "Default"}");
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed ({GetSelectedPaperSize()}) to {selectedPrinter ?? "Default"}");
                     MessageBox.Show($"Bill {_invoice.InvoiceNumber} sent to printer.", "Print Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
@@ -134,9 +198,9 @@ namespace MohitRkMotors.Billing.App.Views
             try
             {
                 var selectedPrinter = PrinterSelectorCombo.SelectedItem?.ToString();
-                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: true, overridePrinterName: selectedPrinter))
+                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, BuildEffectiveSettings(), showDialog: true, overridePrinterName: selectedPrinter))
                 {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, "Printed via Print Dialog");
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed ({GetSelectedPaperSize()}) via Print Dialog");
                     MessageBox.Show("Bill sent to printer.", "Print", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
@@ -162,8 +226,8 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                InvoicePdfExporter.ExportToPdf(_invoice, _ctx.Settings, dlg.FileName);
-                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF to {dlg.FileName}");
+                InvoicePdfExporter.ExportToPdf(_invoice, BuildEffectiveSettings(), dlg.FileName);
+                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF ({GetSelectedPaperSize()}) to {dlg.FileName}");
                 MessageBox.Show($"PDF saved to:\n{dlg.FileName}", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -239,6 +303,29 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void CancelBill_Click(object sender, RoutedEventArgs e)
         {
+            if (_invoice.Status == InvoiceStatus.Cancelled)
+            {
+                var uncancelConfirm = MessageBox.Show(
+                    $"Uncancel and restore {_invoice.InvoiceNumber} back to Finalized?",
+                    "Confirm Uncancel",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (uncancelConfirm != MessageBoxResult.Yes) return;
+
+                try
+                {
+                    _ctx.InvoiceRepo.UncancelInvoice(_invoice.InvoiceId, _ctx.Settings.EnableStockTracking);
+                    _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
+                    RefreshView();
+                    MessageBox.Show("Bill restored (uncancelled).", "Restored", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "Uncancel Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                return;
+            }
+
             var confirm = MessageBox.Show(
                 $"Cancel {_invoice.InvoiceNumber}? Finalized bill data stays archived, and stock (if tracked) will be restored.",
                 "Confirm Cancellation",
@@ -262,22 +349,6 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void DeleteBill_Click(object sender, RoutedEventArgs e)
         {
-            if (Owner is MainWindow mainShell)
-            {
-                if (!mainShell.VerifyAdminAccess($"permanently delete bill {_invoice.InvoiceNumber}", this))
-                    return;
-            }
-            else if (!string.IsNullOrWhiteSpace(_ctx.Settings.AdminPasswordHash))
-            {
-                var auth = new PinPromptWindow(
-                    secret => SecurityHelper.VerifySecret(secret, _ctx.Settings.AdminPasswordHash),
-                    "Admin Authorization",
-                    $"Enter Admin Password to delete bill {_invoice.InvoiceNumber}:",
-                    "Authorize")
-                { Owner = this };
-                if (auth.ShowDialog() != true) return;
-            }
-
             var confirm = MessageBox.Show(
                 $"Permanently DELETE bill {_invoice.InvoiceNumber} ({_invoice.CustomerNameSnapshot})?\n\nThis removes the bill, its items, and payment records forever. Stock (if tracked) will be restored.",
                 "Confirm Permanent Delete",

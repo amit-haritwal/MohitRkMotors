@@ -723,6 +723,46 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
+        public void UncancelInvoice(long invoiceId, bool deductStock, string actingUser = "Operator")
+        {
+            var invoice = GetById(invoiceId);
+            if (invoice == null) throw new InvalidOperationException("Invoice not found.");
+            if (invoice.Status != InvoiceStatus.Cancelled)
+                throw new InvalidOperationException("Invoice is not cancelled.");
+
+            var nowUtc = DateTime.UtcNow.ToString("o");
+            using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    using (var cmd = new SQLiteCommand(@"
+                        UPDATE Invoices
+                        SET Status = @status, CancellationReason = '', UpdatedAt = @now
+                        WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@status", (int)InvoiceStatus.Final);
+                        cmd.Parameters.AddWithValue("@now", nowUtc);
+                        cmd.Parameters.AddWithValue("@id", invoiceId);
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    if (deductStock)
+                    {
+                        foreach (var line in invoice.Items)
+                        {
+                            if (line.ItemId.HasValue)
+                                AdjustItemStock(conn, tx, line.ItemId.Value, -line.Quantity, nowUtc);
+                        }
+                    }
+
+                    AuditRepository.Log(conn, tx, "UncancelInvoice", "Invoice", invoice.InvoiceNumber,
+                        $"Restored bill {invoice.InvoiceNumber}, DeductStock={deductStock}", actingUser);
+                    tx.Commit();
+                }
+            }
+        }
+
         public void DeleteInvoice(long invoiceId, bool restoreStock, string actingUser = "Operator")
         {
             var invoice = GetById(invoiceId);

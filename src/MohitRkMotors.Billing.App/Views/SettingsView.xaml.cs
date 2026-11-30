@@ -97,7 +97,14 @@ namespace MohitRkMotors.Billing.App.Views
             TaxModeCombo.SelectedIndex = s.TaxMode == TaxMode.Inclusive ? 1 : 0;
             DiscountStageCombo.SelectedIndex = s.DiscountStage == DiscountStage.AfterTax ? 1 : 0;
             RoundRupeeCheck.IsChecked = s.RoundGrandTotalToNearestRupee;
-            PaperSizeCombo.SelectedIndex = (int)s.PaperSize;
+            foreach (ComboBoxItem item in PaperSizeCombo.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), s.PaperSize.ToString(), StringComparison.Ordinal))
+                {
+                    PaperSizeCombo.SelectedItem = item;
+                    break;
+                }
+            }
             PrinterCombo.Text = s.DefaultPrinter ?? string.Empty;
             PaymentTrackingCheck.IsChecked = s.EnablePaymentTracking;
 
@@ -307,7 +314,8 @@ namespace MohitRkMotors.Billing.App.Views
             s.TaxMode = TaxModeCombo.SelectedIndex == 1 ? TaxMode.Inclusive : TaxMode.Exclusive;
             s.DiscountStage = DiscountStageCombo.SelectedIndex == 1 ? DiscountStage.AfterTax : DiscountStage.BeforeTax;
             s.RoundGrandTotalToNearestRupee = RoundRupeeCheck.IsChecked == true;
-            s.PaperSize = (PaperSizeOption)Math.Max(0, PaperSizeCombo.SelectedIndex);
+            var paperTag = (PaperSizeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            s.PaperSize = Enum.TryParse<PaperSizeOption>(paperTag, out var parsedPaper) ? parsedPaper : PaperSizeOption.A4;
             s.DefaultPrinter = PrinterCombo.Text?.Trim() ?? string.Empty;
             s.EnablePaymentTracking = PaymentTrackingCheck.IsChecked == true;
 

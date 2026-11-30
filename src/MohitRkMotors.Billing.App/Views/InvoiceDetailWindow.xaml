@@ -26,7 +26,15 @@
 
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="Printer:" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,6,2" />
-                    <ComboBox x:Name="PrinterSelectorCombo" Width="240" Margin="0,2,8,2" />
+                    <ComboBox x:Name="PrinterSelectorCombo" Width="210" Margin="0,2,10,2" />
+                    <TextBlock Text="Paper:" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,6,2" />
+                    <ComboBox x:Name="PaperSizeSelectorCombo" Width="125" Margin="0,2,10,2" SelectionChanged="PaperSizeSelectorCombo_SelectionChanged">
+                        <ComboBoxItem Content="A3" Tag="A3" />
+                        <ComboBoxItem Content="A4" Tag="A4" />
+                        <ComboBoxItem Content="A5" Tag="A5" />
+                        <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />
+                        <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
+                    </ComboBox>
                     <Button Content="Print Now" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="PrintDirect_Click" />
                     <Button Content="Print Dialog..." Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="PrintWithDialog_Click" />
                     <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="ExportPdf_Click" />

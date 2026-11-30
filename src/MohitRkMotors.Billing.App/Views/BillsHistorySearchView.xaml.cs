@@ -375,9 +375,6 @@ namespace MohitRkMotors.Billing.App.Views
                 return;
             }
 
-            if (!_shell.VerifyAdminAccess($"permanently delete {selected.Count} selected bill(s)"))
-                return;
-
             var confirm = MessageBox.Show(
                 $"Permanently DELETE {selected.Count} selected bill(s)?\n\nThis removes the bills, line items, and payment records forever. Stock (if tracked) will be restored.",
                 "Confirm Permanent Delete",

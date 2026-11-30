@@ -355,6 +355,9 @@ namespace MohitRkMotors.Billing.App.Printing
         {
             switch (size)
             {
+                case PaperSizeOption.A3:
+                    page.Size = PdfSharp.PageSize.A3;
+                    break;
                 case PaperSizeOption.A5:
                     page.Size = PdfSharp.PageSize.A5;
                     break;

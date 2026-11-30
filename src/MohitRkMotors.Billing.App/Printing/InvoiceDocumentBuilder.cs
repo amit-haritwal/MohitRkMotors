@@ -20,6 +20,8 @@ namespace MohitRkMotors.Billing.App.Printing
             const double mm = 96.0 / 25.4;
             switch (option)
             {
+                case PaperSizeOption.A3:
+                    return new Size(297 * mm, 420 * mm);
                 case PaperSizeOption.A5:
                     return new Size(148 * mm, 210 * mm);
                 case PaperSizeOption.Thermal80mm:
