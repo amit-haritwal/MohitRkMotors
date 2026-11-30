@@ -30,7 +30,8 @@
 
                 <StackPanel>
                     <Button Content="Home" Click="NavHome_Click" Style="{StaticResource SidebarButton}" Background="#1F2937" FontWeight="SemiBold" Margin="0,0,0,6" />
-                    <Button Content="New Invoice" Click="NavNewInvoice_Click" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Left" Padding="12,10" Margin="0,0,0,14" />
+                    <Button Content="New Invoice" Click="NavNewInvoice_Click" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Left" Padding="12,10" Margin="0,0,0,6" />
+                    <Button Content="Bills &amp; Search" Click="NavBillsSearch_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,14" />
                     <TextBlock Text="MANAGEMENT" Foreground="#9CA3AF" FontSize="10" FontWeight="Bold" Margin="8,4,0,6" />
                     <Button Content="Item Catalogue" Click="NavItems_Click" Style="{StaticResource SidebarButton}" />
                     <Button Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />

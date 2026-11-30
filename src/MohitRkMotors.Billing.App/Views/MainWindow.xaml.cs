@@ -42,16 +42,10 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus("Creating new invoice — Tab/Enter for fast entry");
         }
 
-        public void NavigateHistory()
+        public void NavigateBillsHistorySearch(bool focusSearch = false)
         {
-            MainContent.Content = new InvoiceHistoryView(_ctx, this);
-            SetStatus("Viewing invoice history");
-        }
-
-        public void NavigateSearch()
-        {
-            MainContent.Content = new SearchInvoiceView(_ctx, this);
-            SetStatus("Search saved invoices");
+            MainContent.Content = new BillsHistorySearchView(_ctx, this, focusSearch);
+            SetStatus("Invoice History & Search — type to search live");
         }
 
         public void NavigateItems()
@@ -86,6 +80,7 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void NavHome_Click(object sender, RoutedEventArgs e) => NavigateHome();
         private void NavNewInvoice_Click(object sender, RoutedEventArgs e) => NavigateNewInvoice();
+        private void NavBillsSearch_Click(object sender, RoutedEventArgs e) => NavigateBillsHistorySearch(focusSearch: true);
         private void NavItems_Click(object sender, RoutedEventArgs e) => NavigateItems();
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
@@ -97,8 +92,8 @@ namespace MohitRkMotors.Billing.App.Views
             if (Keyboard.Modifiers == ModifierKeys.Control)
             {
                 if (e.Key == Key.N) { NavigateNewInvoice(); e.Handled = true; }
-                else if (e.Key == Key.H) { NavigateHistory(); e.Handled = true; }
-                else if (e.Key == Key.F) { NavigateSearch(); e.Handled = true; }
+                else if (e.Key == Key.H) { NavigateBillsHistorySearch(focusSearch: false); e.Handled = true; }
+                else if (e.Key == Key.F) { NavigateBillsHistorySearch(focusSearch: true); e.Handled = true; }
             }
             else if (e.Key == Key.Escape && !(MainContent.Content is HomeView))
             {

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Printing;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -24,13 +25,43 @@ namespace MohitRkMotors.Billing.App.Views
             _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
 
             InitializeComponent();
+            LoadPrinters();
             RefreshView();
+            Loaded += (s, e) => PreviewViewer.FitToWidth();
+        }
+
+        private void LoadPrinters()
+        {
+            PrinterSelectorCombo.Items.Clear();
+            string defaultName = _ctx.Settings.DefaultPrinter;
+
+            try
+            {
+                using (var server = new LocalPrintServer())
+                {
+                    if (string.IsNullOrWhiteSpace(defaultName))
+                    {
+                        try { defaultName = server.DefaultPrintQueue?.FullName; } catch { }
+                    }
+
+                    foreach (var q in server.GetPrintQueues())
+                    {
+                        PrinterSelectorCombo.Items.Add(q.FullName);
+                    }
+                }
+            }
+            catch { }
+
+            if (!string.IsNullOrWhiteSpace(defaultName) && PrinterSelectorCombo.Items.Contains(defaultName))
+                PrinterSelectorCombo.SelectedItem = defaultName;
+            else if (PrinterSelectorCombo.Items.Count > 0)
+                PrinterSelectorCombo.SelectedIndex = 0;
         }
 
         private void RefreshView()
         {
             TitleText.Text = $"{(_invoice.BillType == BillType.Estimate ? "Estimate" : "GST Invoice")} #{_invoice.InvoiceNumber} — {_invoice.CustomerNameSnapshot}";
-            StatusBadgeText.Text = $"[{_invoice.Status}] (Read-Only Snapshot)";
+            StatusBadgeText.Text = $"[{_invoice.Status}] (Print Preview)";
             PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, _ctx.Settings);
 
             var cur = _ctx.Settings.CurrencySymbol;
@@ -51,14 +82,33 @@ namespace MohitRkMotors.Billing.App.Views
                 .ToList();
         }
 
-        private void Print_Click(object sender, RoutedEventArgs e)
+        private void PrintDirect_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: true))
+                var selectedPrinter = PrinterSelectorCombo.SelectedItem?.ToString();
+                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: false, overridePrinterName: selectedPrinter))
                 {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, "Printed via Windows PrintDialog");
-                    MessageBox.Show("Invoice sent to printer.", "Print", MessageBoxButton.OK, MessageBoxImage.Information);
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed to {selectedPrinter ?? "Default"}");
+                    MessageBox.Show($"Bill {_invoice.InvoiceNumber} sent to printer.", "Print Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                _ctx.Logger.LogError("PrintDirect", ex);
+                MessageBox.Show($"Printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void PrintWithDialog_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var selectedPrinter = PrinterSelectorCombo.SelectedItem?.ToString();
+                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, _ctx.Settings, showDialog: true, overridePrinterName: selectedPrinter))
+                {
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, "Printed via Print Dialog");
+                    MessageBox.Show("Bill sent to printer.", "Print", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
             catch (Exception ex)
@@ -148,7 +198,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void CancelBill_Click(object sender, RoutedEventArgs e)
         {
             var confirm = MessageBox.Show(
-                $"Cancel {_invoice.InvoiceNumber}? Finalized bill data stays archived for audit, and stock (if tracked) will be restored.",
+                $"Cancel {_invoice.InvoiceNumber}? Finalized bill data stays archived, and stock (if tracked) will be restored.",
                 "Confirm Cancellation",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);

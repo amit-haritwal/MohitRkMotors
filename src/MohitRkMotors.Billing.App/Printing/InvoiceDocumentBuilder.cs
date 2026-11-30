@@ -78,20 +78,21 @@ namespace MohitRkMotors.Billing.App.Printing
             return doc;
         }
 
-        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = true)
+        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = false, string overridePrinterName = null)
         {
             var doc = BuildFixedDocument(invoice, settings);
             var dialog = new PrintDialog();
+            var targetPrinter = !string.IsNullOrWhiteSpace(overridePrinterName) ? overridePrinterName : settings.DefaultPrinter;
 
-            if (!string.IsNullOrWhiteSpace(settings.DefaultPrinter))
+            if (!string.IsNullOrWhiteSpace(targetPrinter))
             {
                 try
                 {
                     using (var server = new LocalPrintServer())
                     {
                         var queue = server.GetPrintQueues().FirstOrDefault(q =>
-                            string.Equals(q.FullName, settings.DefaultPrinter, StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(q.Name, settings.DefaultPrinter, StringComparison.OrdinalIgnoreCase));
+                            string.Equals(q.FullName, targetPrinter, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(q.Name, targetPrinter, StringComparison.OrdinalIgnoreCase));
                         if (queue != null)
                             dialog.PrintQueue = queue;
                     }
@@ -234,85 +235,76 @@ namespace MohitRkMotors.Billing.App.Printing
         private static UIElement BuildBillAndCustomerHeader(Invoice invoice, BusinessSettings settings, bool isThermal, bool isEstimate)
         {
             var isA5 = settings.PaperSize == PaperSizeOption.A5;
-            var fontSize = isThermal ? 8.0 : (isA5 ? 9.0 : 10.0);
-            var stack = new StackPanel { Margin = new Thickness(0, 2, 0, 6) };
+            var fontSize = isThermal ? 8.0 : (isA5 ? 8.8 : 9.8);
 
-            // Row 1: Bill No. + Date
-            var r1 = new Grid { Margin = new Thickness(0, 0, 0, 3) };
-            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var billNoPanel = new StackPanel { Orientation = Orientation.Horizontal };
-            billNoPanel.Children.Add(new TextBlock { Text = isEstimate ? "Bill No.  " : "Invoice No.  ", FontSize = fontSize, FontWeight = FontWeights.SemiBold });
-            billNoPanel.Children.Add(new TextBlock
+            if (isThermal)
             {
-                Text = invoice.InvoiceNumber,
-                FontSize = fontSize + 1,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28))
-            });
-            Grid.SetColumn(billNoPanel, 0);
-            r1.Children.Add(billNoPanel);
-
-            var dateBlock = new TextBlock
-            {
-                Text = $"Date: {invoice.InvoiceDate.ToString(settings.DateFormat)}",
-                FontSize = fontSize,
-                FontWeight = FontWeights.SemiBold
-            };
-            Grid.SetColumn(dateBlock, 1);
-            r1.Children.Add(dateBlock);
-            stack.Children.Add(r1);
-
-            // Row 2: M/s. + Mob.
-            var r2 = new Grid { Margin = new Thickness(0, 0, 0, 3) };
-            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
-            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
-
-            var msBlock = new TextBlock { Text = $"M/s.  {invoice.CustomerNameSnapshot}", FontSize = fontSize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(msBlock, 0);
-            r2.Children.Add(msBlock);
-
-            var mobBlock = new TextBlock
-            {
-                Text = $"Mob.  {invoice.CustomerPhoneSnapshot}",
-                FontSize = fontSize,
-                HorizontalAlignment = isThermal ? HorizontalAlignment.Left : HorizontalAlignment.Right
-            };
-            Grid.SetColumn(mobBlock, 1);
-            r2.Children.Add(mobBlock);
-            stack.Children.Add(r2);
-
-            // Row 3: Veh. No. | K. M. | Veh. Name
-            var r3 = new Grid { Margin = new Thickness(0, 0, 0, 2) };
-            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
-            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
-            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
-
-            var vehNo = new TextBlock { Text = $"Veh. No.  {invoice.VehicleNumberSnapshot}", FontSize = fontSize };
-            var km = new TextBlock { Text = $"K. M.  {invoice.KilometersSnapshot}", FontSize = fontSize };
-            var vehName = new TextBlock { Text = $"Veh. Name  {invoice.VehicleNameSnapshot}", FontSize = fontSize, TextAlignment = TextAlignment.Right };
-            Grid.SetColumn(vehNo, 0);
-            Grid.SetColumn(km, 1);
-            Grid.SetColumn(vehName, 2);
-            r3.Children.Add(vehNo);
-            r3.Children.Add(km);
-            r3.Children.Add(vehName);
-            stack.Children.Add(r3);
-
-            if (!isEstimate || !string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot) || !string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot))
-            {
-                var extra = string.Join("   |   ", new[]
-                {
-                    string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot) ? null : $"Addr: {invoice.CustomerAddressSnapshot}",
-                    string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot) ? null : $"GSTIN: {invoice.CustomerGstinSnapshot}"
-                }.Where(s => s != null));
-
-                if (!string.IsNullOrWhiteSpace(extra))
-                    stack.Children.Add(new TextBlock { Text = extra, FontSize = fontSize - 0.5, TextWrapping = TextWrapping.Wrap });
+                var stack = new StackPanel { Margin = new Thickness(0, 2, 0, 6) };
+                stack.Children.Add(new TextBlock { Text = $"{(isEstimate ? "Bill No." : "Inv No.")}: {invoice.InvoiceNumber}   Date: {invoice.InvoiceDate.ToString(settings.DateFormat)}", FontSize = fontSize, FontWeight = FontWeights.Bold });
+                stack.Children.Add(new TextBlock { Text = $"M/s.: {invoice.CustomerNameSnapshot}   Mob.: {invoice.CustomerPhoneSnapshot}", FontSize = fontSize });
+                stack.Children.Add(new TextBlock { Text = $"Veh.: {invoice.VehicleNumberSnapshot}  KM: {invoice.KilometersSnapshot}  {invoice.VehicleNameSnapshot}", FontSize = fontSize });
+                return stack;
             }
 
-            return stack;
+            // Structured row-and-column boxed table so missing/unregistered fields keep crisp alignment
+            var table = new StackPanel { Margin = new Thickness(0, 2, 0, 6) };
+
+            // Row 1: Bill No. | Date
+            var r1 = new Grid();
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+            AddHeaderInfoCell(r1, 0, isEstimate ? "Bill No. :" : "Invoice No. :", invoice.InvoiceNumber, fontSize, Brushes.DarkRed, new Thickness(0.6, 0.6, 0.6, 0.6));
+            AddHeaderInfoCell(r1, 1, "Date :", invoice.InvoiceDate.ToString(settings.DateFormat), fontSize, Brushes.Black, new Thickness(0, 0.6, 0.6, 0.6));
+            table.Children.Add(r1);
+
+            // Row 2: M/s. | Mob.
+            var r2 = new Grid();
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+            AddHeaderInfoCell(r2, 0, "M/s. :", invoice.CustomerNameSnapshot, fontSize, Brushes.Black, new Thickness(0.6, 0, 0.6, 0.6));
+            AddHeaderInfoCell(r2, 1, "Mob. :", invoice.CustomerPhoneSnapshot, fontSize, Brushes.Black, new Thickness(0, 0, 0.6, 0.6));
+            table.Children.Add(r2);
+
+            // Row 3: Veh. No. | K. M. | Veh. Name
+            var r3 = new Grid();
+            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.75, GridUnitType.Star) });
+            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
+            AddHeaderInfoCell(r3, 0, "Veh. No. :", string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot, fontSize, Brushes.Black, new Thickness(0.6, 0, 0.6, 0.6));
+            AddHeaderInfoCell(r3, 1, "K. M. :", string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : invoice.KilometersSnapshot, fontSize, Brushes.Black, new Thickness(0, 0, 0.6, 0.6));
+            AddHeaderInfoCell(r3, 2, "Veh. Name :", string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot, fontSize, Brushes.Black, new Thickness(0, 0, 0.6, 0.6));
+            table.Children.Add(r3);
+
+            if (!isEstimate || !string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot))
+            {
+                var r4 = new Grid();
+                r4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
+                if (!isEstimate)
+                    r4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+
+                AddHeaderInfoCell(r4, 0, "Address :", invoice.CustomerAddressSnapshot, fontSize - 0.5, Brushes.Black, new Thickness(0.6, 0, 0.6, 0.6));
+                if (!isEstimate)
+                    AddHeaderInfoCell(r4, 1, "Customer GSTIN :", invoice.CustomerGstinSnapshot, fontSize - 0.5, Brushes.Black, new Thickness(0, 0, 0.6, 0.6));
+                table.Children.Add(r4);
+            }
+
+            return table;
+        }
+
+        private static void AddHeaderInfoCell(Grid grid, int col, string label, string value, double fontSize, Brush valueBrush, Thickness borderThickness)
+        {
+            var border = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = borderThickness,
+                Padding = new Thickness(5, 3, 5, 3)
+            };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            sp.Children.Add(new TextBlock { Text = label + " ", FontSize = fontSize, FontWeight = FontWeights.Bold, Foreground = Brushes.Black });
+            sp.Children.Add(new TextBlock { Text = value ?? string.Empty, FontSize = fontSize, FontWeight = FontWeights.SemiBold, Foreground = valueBrush, TextWrapping = TextWrapping.Wrap });
+            border.Child = sp;
+            Grid.SetColumn(border, col);
+            grid.Children.Add(border);
         }
 
         private static UIElement BuildItemsAndSummaryTable(Invoice invoice, BusinessSettings settings, bool isThermal, bool isEstimate)

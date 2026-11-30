@@ -40,7 +40,6 @@ namespace MohitRkMotors.Billing.App.Views
         }
 
         private void NewInvoice_Click(object sender, RoutedEventArgs e) => _shell.NavigateNewInvoice();
-        private void InvoiceHistory_Click(object sender, RoutedEventArgs e) => _shell.NavigateHistory();
-        private void SearchInvoice_Click(object sender, RoutedEventArgs e) => _shell.NavigateSearch();
+        private void BillsHistorySearch_Click(object sender, RoutedEventArgs e) => _shell.NavigateBillsHistorySearch(focusSearch: true);
     }
 }

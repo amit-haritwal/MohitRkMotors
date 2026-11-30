@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -96,6 +97,8 @@ namespace MohitRkMotors.Billing.App.Views
         private readonly MainWindow _shell;
         private readonly ObservableCollection<EditableInvoiceLine> _lines = new ObservableCollection<EditableInvoiceLine>();
         private readonly bool _isUiReady;
+        private bool _isRecalculating;
+        private bool _isAddingFromPicker;
         private bool _isSaved;
 
         public NewInvoiceView(AppContextService ctx, MainWindow shell)
@@ -144,12 +147,15 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void ApplyBillVariantVisibility()
         {
-            if (TaxLabelText == null || TaxTotalText == null || TaxColumn == null) return;
+            if (TaxLabelText == null || TaxTotalText == null || TaxColumn == null || CustomerGstinPanel == null)
+                return;
+
             var isGst = GetSelectedBillType() == BillType.TaxInvoice;
             var vis = isGst ? Visibility.Visible : Visibility.Collapsed;
             TaxLabelText.Visibility = vis;
             TaxTotalText.Visibility = vis;
             TaxColumn.Visibility = vis;
+            CustomerGstinPanel.Visibility = vis;
         }
 
         private void ScanInputBox_KeyDown(object sender, KeyEventArgs e)
@@ -172,13 +178,13 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 ScanFeedbackText.Text = $"Item not found for code '{scanned}'.";
                 var res = MessageBox.Show(
-                    $"No active item matched barcode/QR/code '{scanned}'.\n\nWould you like to add it as a custom line on this invoice?",
+                    $"No active item matched barcode/QR/code '{scanned}'.\n\nAdd it as a custom line on this bill?",
                     "Item Not Found",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
                 if (res == MessageBoxResult.Yes)
                 {
-                    _lines.Add(new EditableInvoiceLine
+                    AddLineInternal(new EditableInvoiceLine
                     {
                         ItemCodeSnapshot = scanned,
                         DescriptionSnapshot = scanned,
@@ -187,25 +193,39 @@ namespace MohitRkMotors.Billing.App.Views
                         UnitPrice = 0m,
                         TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
                     });
-                    RecalculateTotals();
                     ScanInputBox.Clear();
+                }
+            }
+        }
+
+        private void ItemPickerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady || _isAddingFromPicker) return;
+            if (ItemPickerCombo.SelectedItem is Item selected)
+            {
+                _isAddingFromPicker = true;
+                try
+                {
+                    AddCatalogItem(selected);
+                    ScanFeedbackText.Text = $"Added '{selected.Name}' ({selected.ItemCode})";
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        ItemPickerCombo.SelectedItem = null;
+                        ItemPickerCombo.Text = string.Empty;
+                    }));
+                }
+                finally
+                {
+                    _isAddingFromPicker = false;
                 }
             }
         }
 
         private void ItemPickerCombo_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter)
-            {
-                AddSelectedItem();
-                e.Handled = true;
-            }
-        }
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
 
-        private void AddSelectedItem_Click(object sender, RoutedEventArgs e) => AddSelectedItem();
-
-        private void AddSelectedItem()
-        {
             if (ItemPickerCombo.SelectedItem is Item item)
             {
                 AddCatalogItem(item);
@@ -222,11 +242,23 @@ namespace MohitRkMotors.Billing.App.Views
             if (byCode != null)
             {
                 AddCatalogItem(byCode);
+                ScanFeedbackText.Text = $"Added '{byCode.Name}' ({byCode.ItemCode})";
                 ItemPickerCombo.Text = string.Empty;
             }
             else
             {
-                MessageBox.Show($"No item matched '{typed}'.", "Item Search", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Add typed text directly as a service/item row so operator can immediately enter price
+                AddLineInternal(new EditableInvoiceLine
+                {
+                    ItemCodeSnapshot = string.Empty,
+                    DescriptionSnapshot = typed,
+                    Quantity = 1m,
+                    Unit = "Pcs",
+                    UnitPrice = 0m,
+                    TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
+                });
+                ScanFeedbackText.Text = $"Added '{typed}' — enter price in the table.";
+                ItemPickerCombo.Text = string.Empty;
             }
         }
 
@@ -240,7 +272,7 @@ namespace MohitRkMotors.Billing.App.Views
             else
             {
                 var isGst = GetSelectedBillType() == BillType.TaxInvoice;
-                _lines.Add(new EditableInvoiceLine
+                AddLineInternal(new EditableInvoiceLine
                 {
                     ItemId = item.ItemId,
                     ItemCodeSnapshot = item.ItemCode,
@@ -257,10 +289,10 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void AddCustomLine_Click(object sender, RoutedEventArgs e)
         {
-            _lines.Add(new EditableInvoiceLine
+            AddLineInternal(new EditableInvoiceLine
             {
-                ItemCodeSnapshot = "MISC",
-                DescriptionSnapshot = "Service / Custom Particular",
+                ItemCodeSnapshot = string.Empty,
+                DescriptionSnapshot = string.Empty,
                 Quantity = 1m,
                 Unit = "Pcs",
                 UnitPrice = 0m,
@@ -269,10 +301,29 @@ namespace MohitRkMotors.Billing.App.Views
             RecalculateTotals();
         }
 
+        private void AddLineInternal(EditableInvoiceLine line)
+        {
+            line.PropertyChanged += Line_PropertyChanged;
+            _lines.Add(line);
+        }
+
+        private void Line_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (_isRecalculating) return;
+            if (e.PropertyName == nameof(EditableInvoiceLine.Quantity) ||
+                e.PropertyName == nameof(EditableInvoiceLine.UnitPrice) ||
+                e.PropertyName == nameof(EditableInvoiceLine.DiscountPercent) ||
+                e.PropertyName == nameof(EditableInvoiceLine.TaxRate))
+            {
+                RecalculateTotals();
+            }
+        }
+
         private void RemoveLine_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.DataContext is EditableInvoiceLine line)
             {
+                line.PropertyChanged -= Line_PropertyChanged;
                 _lines.Remove(line);
                 RecalculateTotals();
             }
@@ -283,7 +334,11 @@ namespace MohitRkMotors.Billing.App.Views
             Dispatcher.BeginInvoke(new Action(RecalculateTotals));
         }
 
-        private void TotalsInput_TextChanged(object sender, TextChangedEventArgs e) => RecalculateTotals();
+        private void TotalsInput_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            RecalculateTotals();
+        }
 
         private Invoice BuildInvoiceModel()
         {
@@ -305,7 +360,7 @@ namespace MohitRkMotors.Billing.App.Views
                 KilometersSnapshot = KilometersBox.Text?.Trim() ?? string.Empty,
                 VehicleNameSnapshot = VehicleNameBox.Text?.Trim() ?? string.Empty,
                 CustomerAddressSnapshot = AddressBox.Text?.Trim() ?? string.Empty,
-                CustomerGstinSnapshot = CustomerGstinBox.Text?.Trim() ?? string.Empty,
+                CustomerGstinSnapshot = billType == BillType.TaxInvoice ? (CustomerGstinBox.Text?.Trim() ?? string.Empty) : string.Empty,
                 Notes = NotesBox.Text?.Trim() ?? string.Empty,
                 InvoiceDiscountPercent = invDiscPct,
                 PaidServiceAmount = Math.Max(0m, paidService),
@@ -334,34 +389,46 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void RecalculateTotals()
         {
-            if (!_isUiReady || SubtotalText == null || PaidServiceBox == null || AmountPaidBox == null || BalanceDueText == null)
+            if (!_isUiReady || _isRecalculating || SubtotalText == null || PaidServiceBox == null || AmountPaidBox == null || BalanceDueText == null)
                 return;
 
-            var invoice = BuildInvoiceModel();
-            var summary = InvoiceCalculator.CalculateInvoice(
-                invoice,
-                _ctx.Settings.TaxMode,
-                _ctx.Settings.DiscountStage,
-                _ctx.Settings.RoundGrandTotalToNearestRupee);
-
-            for (var i = 0; i < _lines.Count && i < invoice.Items.Count; i++)
+            _isRecalculating = true;
+            try
             {
-                _lines[i].DiscountAmount = invoice.Items[i].DiscountAmount;
-                _lines[i].TaxAmount = invoice.Items[i].TaxAmount;
-                _lines[i].LineTotal = invoice.Items[i].LineTotal;
-            }
+                var invoice = BuildInvoiceModel();
+                var summary = InvoiceCalculator.CalculateInvoice(
+                    invoice,
+                    _ctx.Settings.TaxMode,
+                    _ctx.Settings.DiscountStage,
+                    _ctx.Settings.RoundGrandTotalToNearestRupee);
 
-            var cur = _ctx.Settings.CurrencySymbol;
-            SubtotalText.Text = $"{cur}{summary.Subtotal:0.00}";
-            DiscountTotalText.Text = $"-{cur}{summary.DiscountTotal:0.00}";
-            PaidServiceText.Text = $"{cur}{invoice.PaidServiceAmount:0.00}";
-            TaxTotalText.Text = $"{cur}{summary.TaxTotal:0.00}";
-            GrandTotalText.Text = $"{cur}{summary.GrandTotal:0.00}";
-            BalanceDueText.Text = $"Bal: {cur}{invoice.BalanceDue:0.00}";
+                for (var i = 0; i < _lines.Count && i < invoice.Items.Count; i++)
+                {
+                    _lines[i].DiscountAmount = invoice.Items[i].DiscountAmount;
+                    _lines[i].TaxAmount = invoice.Items[i].TaxAmount;
+                    _lines[i].LineTotal = invoice.Items[i].LineTotal;
+                }
+
+                var cur = _ctx.Settings.CurrencySymbol;
+                SubtotalText.Text = $"{cur}{summary.Subtotal:0.00}";
+                DiscountTotalText.Text = $"-{cur}{summary.DiscountTotal:0.00}";
+                PaidServiceText.Text = $"{cur}{invoice.PaidServiceAmount:0.00}";
+                TaxTotalText.Text = $"{cur}{summary.TaxTotal:0.00}";
+                GrandTotalText.Text = $"{cur}{summary.GrandTotal:0.00}";
+                BalanceDueText.Text = $"Bal: {cur}{invoice.BalanceDue:0.00}";
+            }
+            finally
+            {
+                _isRecalculating = false;
+            }
         }
 
         private Invoice SaveCurrentInvoice()
         {
+            LinesGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+            LinesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            RecalculateTotals();
+
             if (string.IsNullOrWhiteSpace(CustomerNameBox.Text))
             {
                 MessageBox.Show("Please enter the Customer Name.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -371,8 +438,8 @@ namespace MohitRkMotors.Billing.App.Views
 
             if (_lines.Count == 0)
             {
-                MessageBox.Show("Please add at least one item to the invoice.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                ScanInputBox.Focus();
+                MessageBox.Show("Please add at least one item or service to the bill.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ItemPickerCombo.Focus();
                 return null;
             }
 
@@ -380,7 +447,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 if (string.IsNullOrWhiteSpace(l.DescriptionSnapshot) || l.Quantity <= 0 || l.UnitPrice < 0)
                 {
-                    MessageBox.Show("Each line item must have a description, quantity > 0, and non-negative rate.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("Each line item must have a description, quantity > 0, and non-negative price.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return null;
                 }
             }
@@ -406,13 +473,13 @@ namespace MohitRkMotors.Billing.App.Views
                     InvoicePdfExporter.ExportToPdf(saved, _ctx.Settings, pdfPath);
                 }
 
-                _shell.SetStatus($"Saved Invoice {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
+                _shell.SetStatus($"Saved Bill {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
                 return saved;
             }
             catch (Exception ex)
             {
                 _ctx.Logger.LogError("SaveInvoice", ex);
-                MessageBox.Show($"Could not save invoice: {ex.Message}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Could not save bill: {ex.Message}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return null;
             }
         }
@@ -422,7 +489,7 @@ namespace MohitRkMotors.Billing.App.Views
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                MessageBox.Show($"Invoice {saved.InvoiceNumber} saved successfully.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"Bill {saved.InvoiceNumber} saved successfully.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
                 _shell.NavigateHome();
             }
         }
@@ -443,7 +510,7 @@ namespace MohitRkMotors.Billing.App.Views
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                MessageBox.Show($"Invoice {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"Bill {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
                 _shell.NavigateNewInvoice();
             }
         }
@@ -452,7 +519,7 @@ namespace MohitRkMotors.Billing.App.Views
         {
             if (!_isSaved && _lines.Count > 0)
             {
-                var confirm = MessageBox.Show("Discard unsaved invoice items?", "Confirm Cancel", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var confirm = MessageBox.Show("Discard unsaved bill items?", "Confirm Cancel", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes) return;
             }
             _shell.NavigateHome();

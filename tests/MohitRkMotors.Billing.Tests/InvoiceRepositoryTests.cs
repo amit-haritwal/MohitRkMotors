@@ -86,6 +86,12 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual(1, _invoiceRepo.Search("rj14ab4321", InvoiceSearchType.VehicleNumber).Count);
             Assert.AreEqual(1, _invoiceRepo.Search("11562", InvoiceSearchType.InvoiceNumber).Count);
             Assert.AreEqual(1, _invoiceRepo.Search("Ramesh", InvoiceSearchType.CustomerName).Count);
+
+            // Unified SearchAndFilter: empty returns latest bills; partial prefixes match live
+            Assert.AreEqual(1, _invoiceRepo.SearchAndFilter("", InvoiceSearchType.Universal, null, null).TotalCount);
+            Assert.AreEqual(1, _invoiceRepo.SearchAndFilter("Ram", InvoiceSearchType.Universal, null, null).TotalCount);
+            Assert.AreEqual(1, _invoiceRepo.SearchAndFilter("RJ14", InvoiceSearchType.Universal, null, null).TotalCount);
+            Assert.AreEqual(1, _invoiceRepo.SearchAndFilter("Swift", InvoiceSearchType.Universal, null, null).TotalCount);
         }
     }
 }

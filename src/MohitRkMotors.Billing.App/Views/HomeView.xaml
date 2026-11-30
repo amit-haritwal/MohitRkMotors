@@ -22,34 +22,25 @@
             </DockPanel>
         </Border>
 
-        <!-- Three Primary Actions -->
+        <!-- Merged Two Primary Actions: New Invoice + Invoice History & Search -->
         <Grid Grid.Row="1" Margin="0,0,0,18">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="18" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0" Click="NewInvoice_Click" Height="130" Style="{StaticResource HomePrimaryCardButton}">
+            <Button Grid.Column="0" Click="NewInvoice_Click" Height="136" Style="{StaticResource HomePrimaryCardButton}">
                 <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="New Invoice" FontSize="20" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
-                    <TextBlock Text="Create bill, scan items &amp; print" FontSize="12" Foreground="#DBEAFE" Margin="0,6,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="New Invoice" FontSize="22" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                    <TextBlock Text="Create Estimate or GST Bill, add items/services &amp; print" FontSize="13" Foreground="#DBEAFE" Margin="0,8,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="2" Click="InvoiceHistory_Click" Height="130" Style="{StaticResource HomeSecondaryCardButton}">
+            <Button Grid.Column="2" Click="BillsHistorySearch_Click" Height="136" Style="{StaticResource HomeSecondaryCardButton}">
                 <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Invoice History" FontSize="20" FontWeight="Bold" Foreground="#111827" HorizontalAlignment="Center" />
-                    <TextBlock Text="Browse saved bills, filter &amp; reprint" FontSize="12" Foreground="#4B5563" Margin="0,6,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                </StackPanel>
-            </Button>
-
-            <Button Grid.Column="4" Click="SearchInvoice_Click" Height="130" Style="{StaticResource HomeSecondaryCardButton}">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Search Invoice" FontSize="20" FontWeight="Bold" Foreground="#111827" HorizontalAlignment="Center" />
-                    <TextBlock Text="Find bill: invoice #, vehicle, phone, name" FontSize="12" Foreground="#4B5563" Margin="0,6,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="Invoice History &amp; Search" FontSize="22" FontWeight="Bold" Foreground="#111827" HorizontalAlignment="Center" />
+                    <TextBlock Text="Find bill by vehicle, phone, customer name, number or date" FontSize="13" Foreground="#4B5563" Margin="0,8,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                 </StackPanel>
             </Button>
         </Grid>
@@ -68,7 +59,7 @@
 
             <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Invoices Today" FontSize="12" Foreground="#4B5563" />
+                    <TextBlock Text="Bills Today" FontSize="12" Foreground="#4B5563" />
                     <TextBlock x:Name="TodayCountText" Text="0" FontSize="24" FontWeight="Bold" Foreground="#111827" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
@@ -82,7 +73,7 @@
 
             <Border Grid.Column="4" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Latest Invoice #" FontSize="12" Foreground="#4B5563" />
+                    <TextBlock Text="Latest Bill No." FontSize="12" Foreground="#4B5563" />
                     <TextBlock x:Name="LatestInvoiceText" Text="-" FontSize="20" FontWeight="Bold" Foreground="#111827" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>

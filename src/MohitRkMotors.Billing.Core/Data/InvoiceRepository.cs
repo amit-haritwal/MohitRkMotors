@@ -308,6 +308,134 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
+        public InvoiceHistoryPage SearchAndFilter(
+            string query,
+            InvoiceSearchType searchType,
+            DateTime? fromDate,
+            DateTime? toDate,
+            PaymentStatusFilter paymentFilter = PaymentStatusFilter.All,
+            int page = 1,
+            int pageSize = 50)
+        {
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 50;
+            var offset = (page - 1) * pageSize;
+
+            var trimmed = (query ?? string.Empty).Trim();
+            var hasQuery = !string.IsNullOrEmpty(trimmed);
+            var normPhone = NormalizationHelper.NormalizePhone(trimmed);
+            var normVehicle = NormalizationHelper.NormalizeVehicleRegistration(trimmed);
+
+            var fromStr = fromDate?.Date.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture);
+            var toStr = toDate?.Date.ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture);
+
+            string paymentClause;
+            switch (paymentFilter)
+            {
+                case PaymentStatusFilter.Paid:
+                    paymentClause = "AND BalanceDue <= 0.009 AND Status <> 2";
+                    break;
+                case PaymentStatusFilter.Partial:
+                    paymentClause = "AND AmountPaid > 0.009 AND BalanceDue > 0.009 AND Status <> 2";
+                    break;
+                case PaymentStatusFilter.Unpaid:
+                    paymentClause = "AND AmountPaid <= 0.009 AND BalanceDue > 0.009 AND Status <> 2";
+                    break;
+                default:
+                    paymentClause = string.Empty;
+                    break;
+            }
+
+            string queryClause = string.Empty;
+            if (hasQuery)
+            {
+                switch (searchType)
+                {
+                    case InvoiceSearchType.InvoiceNumber:
+                        queryClause = "AND (InvoiceNumber = @exact COLLATE NOCASE OR InvoiceNumber LIKE @like)";
+                        break;
+                    case InvoiceSearchType.VehicleNumber:
+                        queryClause = "AND ((@hasVeh = 1 AND NormalizedVehicleSnapshot LIKE @vehLike) OR VehicleNumberSnapshot LIKE @like OR VehicleNameSnapshot LIKE @like)";
+                        break;
+                    case InvoiceSearchType.PhoneNumber:
+                        queryClause = "AND ((@hasPhone = 1 AND NormalizedPhoneSnapshot LIKE @phoneLike) OR CustomerPhoneSnapshot LIKE @like)";
+                        break;
+                    case InvoiceSearchType.CustomerName:
+                        queryClause = "AND CustomerNameSnapshot LIKE @like";
+                        break;
+                    default:
+                        queryClause = @"AND (
+                            InvoiceNumber = @exact COLLATE NOCASE
+                            OR InvoiceNumber LIKE @like
+                            OR CustomerNameSnapshot LIKE @like
+                            OR CustomerPhoneSnapshot LIKE @like
+                            OR VehicleNumberSnapshot LIKE @like
+                            OR VehicleNameSnapshot LIKE @like
+                            OR (@hasPhone = 1 AND NormalizedPhoneSnapshot LIKE @phoneLike)
+                            OR (@hasVeh = 1 AND NormalizedVehicleSnapshot LIKE @vehLike))";
+                        break;
+                }
+            }
+
+            var result = new InvoiceHistoryPage();
+            using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
+            {
+                conn.Open();
+                using (var countCmd = new SQLiteCommand($@"
+                    SELECT COUNT(1)
+                    FROM Invoices
+                    WHERE (@from IS NULL OR InvoiceDate >= @from)
+                      AND (@to IS NULL OR InvoiceDate <= @to)
+                      {paymentClause}
+                      {queryClause};", conn))
+                {
+                    BindSearchAndFilterParams(countCmd, fromStr, toStr, trimmed, normPhone, normVehicle);
+                    result.TotalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                }
+
+                using (var cmd = new SQLiteCommand($@"
+                    SELECT InvoiceId, InvoiceNumber, InvoiceDate, CustomerId,
+                           CustomerNameSnapshot, CustomerPhoneSnapshot, NormalizedPhoneSnapshot,
+                           CustomerAddressSnapshot, CustomerGstinSnapshot,
+                           VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
+                           Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
+                           TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes, BillType, Status, CreatedAt, UpdatedAt
+                    FROM Invoices
+                    WHERE (@from IS NULL OR InvoiceDate >= @from)
+                      AND (@to IS NULL OR InvoiceDate <= @to)
+                      {paymentClause}
+                      {queryClause}
+                    ORDER BY InvoiceDate DESC, InvoiceId DESC
+                    LIMIT @limit OFFSET @offset;", conn))
+                {
+                    BindSearchAndFilterParams(cmd, fromStr, toStr, trimmed, normPhone, normVehicle);
+                    cmd.Parameters.AddWithValue("@limit", pageSize);
+                    cmd.Parameters.AddWithValue("@offset", offset);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            result.Items.Add(MapInvoice(r));
+                        }
+                    }
+                }
+            }
+            return result;
+        }
+
+        private static void BindSearchAndFilterParams(SQLiteCommand cmd, string fromStr, string toStr, string trimmed, string normPhone, string normVehicle)
+        {
+            cmd.Parameters.AddWithValue("@from", (object)fromStr ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@to", (object)toStr ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@exact", trimmed);
+            cmd.Parameters.AddWithValue("@like", $"%{trimmed}%");
+            cmd.Parameters.AddWithValue("@hasPhone", string.IsNullOrEmpty(normPhone) ? 0 : 1);
+            cmd.Parameters.AddWithValue("@phoneLike", $"%{normPhone}%");
+            cmd.Parameters.AddWithValue("@hasVeh", string.IsNullOrEmpty(normVehicle) ? 0 : 1);
+            cmd.Parameters.AddWithValue("@vehLike", $"%{normVehicle}%");
+        }
+
         public InvoiceHistoryPage GetHistory(DateTime? fromDate, DateTime? toDate, int page = 1, int pageSize = 50, PaymentStatusFilter paymentFilter = PaymentStatusFilter.All)
         {
             if (page < 1) page = 1;

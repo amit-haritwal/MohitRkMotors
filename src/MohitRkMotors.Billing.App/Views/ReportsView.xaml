@@ -10,21 +10,25 @@
 
         <!-- Filter & Export Bar -->
         <Border Grid.Row="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Sales &amp; GST Reports" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,18,0" />
-                    <TextBlock Text="From:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <DatePicker x:Name="FromDatePicker" Width="130" Margin="0,0,12,0" />
-                    <TextBlock Text="To:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <DatePicker x:Name="ToDatePicker" Width="130" Margin="0,0,12,0" />
-                    <Button Content="Generate Report" Style="{StaticResource PrimaryButton}" Click="Generate_Click" />
-                </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="Sales &amp; GST Reports" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,2,14,2" />
+                    <TextBlock Text="From:" VerticalAlignment="Center" Margin="0,2,6,2" />
+                    <DatePicker x:Name="FromDatePicker" Width="125" Margin="0,2,10,2" />
+                    <TextBlock Text="To:" VerticalAlignment="Center" Margin="0,2,6,2" />
+                    <DatePicker x:Name="ToDatePicker" Width="125" Margin="0,2,10,2" />
+                    <Button Content="Generate Report" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="Generate_Click" />
+                </WrapPanel>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Export Excel (.xlsx)" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportExcel_Click" />
                     <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Click="ExportPdf_Click" />
                 </StackPanel>
-            </DockPanel>
+            </Grid>
         </Border>
 
         <!-- KPI Summary Strip -->

@@ -88,32 +88,55 @@ namespace MohitRkMotors.Billing.App.Printing
 
             y += 4;
 
-            // Bill No & Date
-            gfx.DrawString($"{(isEstimate ? "Bill No." : "Invoice No.")} {invoice.InvoiceNumber}", fontBold, XBrushes.DarkRed, new XRect(xLeft, y, innerW, 12), XStringFormats.TopLeft);
-            gfx.DrawString($"Date: {invoice.InvoiceDate.ToString(settings.DateFormat)}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight);
-            y += 12;
+            // Structured boxed header rows: Bill No. & Date | M/s. & Mob. | Veh. No., K. M., Veh. Name
+            var hdrH = 14.0;
+            var colHalf = innerW * 0.58;
+            var colRight = innerW - colHalf;
 
-            // M/s. & Mob.
-            gfx.DrawString($"M/s. {invoice.CustomerNameSnapshot}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW * 0.65, 12), XStringFormats.TopLeft);
-            gfx.DrawString($"Mob. {invoice.CustomerPhoneSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight);
-            y += 12;
+            gfx.DrawRectangle(XPens.Black, xLeft, y, colHalf, hdrH);
+            gfx.DrawString($"{(isEstimate ? "Bill No. :" : "Invoice No. :")} {invoice.InvoiceNumber}", fontBold, XBrushes.DarkRed, new XRect(xLeft + 3, y + 2, colHalf - 6, hdrH), XStringFormats.TopLeft);
+            gfx.DrawRectangle(XPens.Black, xLeft + colHalf, y, colRight, hdrH);
+            gfx.DrawString($"Date : {invoice.InvoiceDate.ToString(settings.DateFormat)}", fontBold, XBrushes.Black, new XRect(xLeft + colHalf + 3, y + 2, colRight - 6, hdrH), XStringFormats.TopLeft);
+            y += hdrH;
 
-            // Veh. No. | K. M. | Veh. Name
-            gfx.DrawString($"Veh. No. {invoice.VehicleNumberSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW * 0.36, 12), XStringFormats.TopLeft);
-            gfx.DrawString($"K. M. {invoice.KilometersSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft + innerW * 0.36, y, innerW * 0.28, 12), XStringFormats.TopLeft);
-            gfx.DrawString($"Veh. Name {invoice.VehicleNameSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopRight);
-            y += 13;
+            gfx.DrawRectangle(XPens.Black, xLeft, y, colHalf, hdrH);
+            gfx.DrawString($"M/s. : {invoice.CustomerNameSnapshot}", fontBold, XBrushes.Black, new XRect(xLeft + 3, y + 2, colHalf - 6, hdrH), XStringFormats.TopLeft);
+            gfx.DrawRectangle(XPens.Black, xLeft + colHalf, y, colRight, hdrH);
+            gfx.DrawString($"Mob. : {invoice.CustomerPhoneSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft + colHalf + 3, y + 2, colRight - 6, hdrH), XStringFormats.TopLeft);
+            y += hdrH;
 
-            if (!isEstimate && (!string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot) || !string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot)))
+            var cVeh = innerW * 0.37;
+            var cKm = innerW * 0.25;
+            var cVName = innerW - cVeh - cKm;
+            var vehStr = string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot;
+            var kmStr = string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : invoice.KilometersSnapshot;
+            var vNameStr = string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot;
+
+            gfx.DrawRectangle(XPens.Black, xLeft, y, cVeh, hdrH);
+            gfx.DrawString($"Veh. No. : {vehStr}", fontBody, XBrushes.Black, new XRect(xLeft + 3, y + 2, cVeh - 6, hdrH), XStringFormats.TopLeft);
+            gfx.DrawRectangle(XPens.Black, xLeft + cVeh, y, cKm, hdrH);
+            gfx.DrawString($"K. M. : {kmStr}", fontBody, XBrushes.Black, new XRect(xLeft + cVeh + 3, y + 2, cKm - 6, hdrH), XStringFormats.TopLeft);
+            gfx.DrawRectangle(XPens.Black, xLeft + cVeh + cKm, y, cVName, hdrH);
+            gfx.DrawString($"Veh. Name : {vNameStr}", fontBody, XBrushes.Black, new XRect(xLeft + cVeh + cKm + 3, y + 2, cVName - 6, hdrH), XStringFormats.TopLeft);
+            y += hdrH;
+
+            if (!isEstimate || !string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot))
             {
-                var extra = string.Join(" | ", new[]
+                if (!isEstimate)
                 {
-                    string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot) ? null : $"Addr: {invoice.CustomerAddressSnapshot}",
-                    string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot) ? null : $"GSTIN: {invoice.CustomerGstinSnapshot}"
-                }.Where(s => s != null));
-                gfx.DrawString(extra, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopLeft);
-                y += 11;
+                    gfx.DrawRectangle(XPens.Black, xLeft, y, colHalf, hdrH);
+                    gfx.DrawString($"Address : {invoice.CustomerAddressSnapshot}", fontSub, XBrushes.Black, new XRect(xLeft + 3, y + 2, colHalf - 6, hdrH), XStringFormats.TopLeft);
+                    gfx.DrawRectangle(XPens.Black, xLeft + colHalf, y, colRight, hdrH);
+                    gfx.DrawString($"Customer GSTIN : {invoice.CustomerGstinSnapshot}", fontSub, XBrushes.Black, new XRect(xLeft + colHalf + 3, y + 2, colRight - 6, hdrH), XStringFormats.TopLeft);
+                }
+                else
+                {
+                    gfx.DrawRectangle(XPens.Black, xLeft, y, innerW, hdrH);
+                    gfx.DrawString($"Address : {invoice.CustomerAddressSnapshot}", fontSub, XBrushes.Black, new XRect(xLeft + 3, y + 2, innerW - 6, hdrH), XStringFormats.TopLeft);
+                }
+                y += hdrH;
             }
+            y += 4;
 
             var rowH = isA5 ? 14.0 : 16.0;
             if (isEstimate)

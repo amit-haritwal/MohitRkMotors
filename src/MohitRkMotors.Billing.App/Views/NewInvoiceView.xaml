@@ -37,17 +37,17 @@
             </DockPanel>
         </Border>
 
-        <!-- Customer / Vehicle Details (Matches M/s., Mob., Veh. No., K. M., Veh. Name) -->
+        <!-- Customer / Vehicle Details -->
         <Border Grid.Row="1" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition Width="1.4*" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="1.0*" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="1.0*" />
                     <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="0.8*" />
+                    <ColumnDefinition Width="0.75*" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="1.1*" />
                 </Grid.ColumnDefinitions>
@@ -70,7 +70,7 @@
                     <TextBox x:Name="VehicleBox" CharacterCasing="Upper" />
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="6">
-                    <TextBlock Text="K. M. (Odometer)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBlock Text="K. M." FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                     <TextBox x:Name="KilometersBox" />
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="8">
@@ -79,11 +79,11 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
-                    <TextBlock Text="Address (Optional / For GST Invoice)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBlock Text="Address (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                     <TextBox x:Name="AddressBox" />
                 </StackPanel>
-                <StackPanel Grid.Row="2" Grid.Column="4" Grid.ColumnSpan="3">
-                    <TextBlock Text="Customer GSTIN (For GST Invoice)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                <StackPanel x:Name="CustomerGstinPanel" Grid.Row="2" Grid.Column="4" Grid.ColumnSpan="3" Visibility="Collapsed">
+                    <TextBlock Text="Customer GSTIN" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                     <TextBox x:Name="CustomerGstinBox" CharacterCasing="Upper" />
                 </StackPanel>
                 <StackPanel Grid.Row="2" Grid.Column="8">
@@ -93,49 +93,52 @@
             </Grid>
         </Border>
 
-        <!-- Barcode / QR Scan + Catalogue Search Bar -->
+        <!-- Item Entry: Pick Name/Code First (auto-adds on selection) + Scan + Blank Row -->
         <Border Grid.Row="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.2*" />
-                    <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="1.8*" />
                     <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="Barcode / QR Scan (Press Enter)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                    <TextBox x:Name="ScanInputBox" KeyDown="ScanInputBox_KeyDown" />
+                    <TextBlock Text="Name / Code (Select or Press Enter to Auto-Add)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <ComboBox x:Name="ItemPickerCombo"
+                              IsEditable="True"
+                              IsTextSearchEnabled="True"
+                              DisplayMemberPath="Name"
+                              SelectionChanged="ItemPickerCombo_SelectionChanged"
+                              KeyDown="ItemPickerCombo_KeyDown" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="Pick Item by Name or Code" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                    <ComboBox x:Name="ItemPickerCombo" IsEditable="True" IsTextSearchEnabled="True" DisplayMemberPath="Name" KeyDown="ItemPickerCombo_KeyDown" />
+                    <TextBlock Text="Barcode / QR Scan (Enter)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBox x:Name="ScanInputBox" KeyDown="ScanInputBox_KeyDown" />
                 </StackPanel>
 
-                <Button Grid.Column="4" Content="+ Add Selected" Style="{StaticResource PrimaryButton}" VerticalAlignment="Bottom" Click="AddSelectedItem_Click" />
-                <Button Grid.Column="6" Content="+ Custom Particular" Style="{StaticResource SecondaryButton}" VerticalAlignment="Bottom" Click="AddCustomLine_Click" />
+                <Button Grid.Column="4" Content="+ Add Blank Row" Style="{StaticResource SecondaryButton}" VerticalAlignment="Bottom" Click="AddCustomLine_Click" />
             </Grid>
         </Border>
 
-        <!-- Line Items Table -->
+        <!-- Line Items Table (Name/Code first, editable Qty & Rate/Price) -->
         <Border Grid.Row="3" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,10">
             <DataGrid x:Name="LinesGrid"
+                      IsReadOnly="False"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       CellEditEnding="LinesGrid_CellEditEnding">
                 <DataGrid.Columns>
+                    <DataGridTextColumn Header="Particular's / Name" Binding="{Binding DescriptionSnapshot, UpdateSourceTrigger=PropertyChanged}" Width="2.5*" />
                     <DataGridTextColumn Header="Code" Binding="{Binding ItemCodeSnapshot, UpdateSourceTrigger=PropertyChanged}" Width="0.85*" />
-                    <DataGridTextColumn Header="Particular's / Description" Binding="{Binding DescriptionSnapshot, UpdateSourceTrigger=PropertyChanged}" Width="2.5*" />
                     <DataGridTextColumn Header="Qty." Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged, StringFormat=0.##}" Width="0.6*" />
                     <DataGridTextColumn Header="Unit" Binding="{Binding Unit, UpdateSourceTrigger=PropertyChanged}" Width="0.55*" />
-                    <DataGridTextColumn Header="Rate" Binding="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged, StringFormat=0.00}" Width="0.8*" />
+                    <DataGridTextColumn Header="Price / Rate" Binding="{Binding UnitPrice, UpdateSourceTrigger=PropertyChanged, StringFormat=0.00}" Width="0.85*" />
                     <DataGridTextColumn Header="Disc %" Binding="{Binding DiscountPercent, UpdateSourceTrigger=PropertyChanged, StringFormat=0.##}" Width="0.6*" />
                     <DataGridTextColumn x:Name="TaxColumn" Header="Tax %" Binding="{Binding TaxRate, UpdateSourceTrigger=PropertyChanged, StringFormat=0.##}" Width="0.6*" />
-                    <DataGridTextColumn Header="Amount" Binding="{Binding LineTotal, StringFormat=0.00}" IsReadOnly="True" Width="0.95*" />
-                    <DataGridTemplateColumn Header="" Width="64">
+                    <DataGridTextColumn Header="Amount" Binding="{Binding LineTotal, StringFormat=0.00}" IsReadOnly="True" Width="0.9*" />
+                    <DataGridTemplateColumn Header="" Width="66">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Content="Remove" Click="RemoveLine_Click" Padding="6,2" FontSize="11" Background="#FEE2E2" Foreground="#991B1B" BorderThickness="0" Cursor="Hand" />
@@ -156,15 +159,15 @@
 
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                     <TextBlock x:Name="ScanFeedbackText" FontSize="12" Foreground="#1E40AF" Margin="0,0,0,8" />
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Save Bill" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="Save_Click" />
-                        <Button Content="Save &amp; Preview / Print" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="SaveAndPreview_Click" />
-                        <Button Content="Save &amp; New" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="SaveAndNew_Click" />
-                        <Button Content="Cancel" Style="{StaticResource SecondaryButton}" Click="Cancel_Click" />
-                    </StackPanel>
+                    <WrapPanel>
+                        <Button Content="Save &amp; Print Preview" Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" Click="SaveAndPreview_Click" />
+                        <Button Content="Save Bill" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4" Click="Save_Click" />
+                        <Button Content="Save &amp; New" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4" Click="SaveAndNew_Click" />
+                        <Button Content="Cancel" Style="{StaticResource SecondaryButton}" Margin="0,0,0,4" Click="Cancel_Click" />
+                    </WrapPanel>
                 </StackPanel>
 
-                <Grid Grid.Column="1" MinWidth="320">
+                <Grid Grid.Column="1" MinWidth="310">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -182,7 +185,7 @@
                     <TextBlock x:Name="SubtotalText" Grid.Row="0" Grid.Column="1" Text="₹0.00" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" />
 
                     <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,4,12,0">
-                        <TextBlock Text="Discount %:" FontSize="13" Foreground="#374151" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="Final Discount %:" FontSize="13" Foreground="#374151" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <TextBox x:Name="InvoiceDiscountBox" Width="54" Text="0" Padding="4,2" TextChanged="TotalsInput_TextChanged" />
                     </StackPanel>
                     <TextBlock x:Name="DiscountTotalText" Grid.Row="1" Grid.Column="1" Text="₹0.00" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Margin="0,4,0,0" />
