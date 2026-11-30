@@ -47,7 +47,7 @@ namespace MohitRkMotors.Billing.Tests
             var inv1 = new Invoice
             {
                 InvoiceDate = new DateTime(2026, 11, 20, 10, 0, 0),
-                BillType = BillType.TaxInvoice,
+                BillType = BillType.Estimate,
                 CustomerNameSnapshot = "Ramesh Sharma",
                 CustomerPhoneSnapshot = "+91 98290-12345",
                 VehicleNumberSnapshot = "RJ-14 AB 4321",
@@ -79,7 +79,7 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual(890m, reloaded.GrandTotal);
             Assert.AreEqual("Swift Dzire", reloaded.VehicleNameSnapshot);
             Assert.AreEqual("45210", reloaded.KilometersSnapshot);
-            Assert.AreEqual(BillType.TaxInvoice, reloaded.BillType);
+            Assert.AreEqual(BillType.Estimate, reloaded.BillType);
 
             // Search by normalized phone (no spaces/prefix) & normalized vehicle (no dashes)
             Assert.AreEqual(1, _invoiceRepo.Search("9829012345", InvoiceSearchType.PhoneNumber).Count);

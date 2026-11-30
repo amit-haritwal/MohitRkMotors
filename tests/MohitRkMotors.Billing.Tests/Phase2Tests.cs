@@ -65,6 +65,7 @@ namespace MohitRkMotors.Billing.Tests
                 InvoiceDate = new DateTime(2026, 11, 29, 12, 0, 0),
                 BillType = BillType.Estimate,
                 CustomerNameSnapshot = "Vikram",
+                CustomerPhoneSnapshot = "9829011122",
                 PaidServiceAmount = 200m
             };
             est.Items.Add(new InvoiceItem
