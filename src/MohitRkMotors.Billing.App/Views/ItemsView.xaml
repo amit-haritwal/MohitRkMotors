@@ -1,0 +1,114 @@
+<UserControl x:Class="MohitRkMotors.Billing.App.Views.ItemsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Search & Actions -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Item Catalogue" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    <TextBox x:Name="SearchBox" Width="260" KeyDown="SearchBox_KeyDown" Margin="0,0,8,0" />
+                    <Button Content="Search" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Click="Search_Click" />
+                    <CheckBox x:Name="ShowInactiveCheck" Content="Show Inactive" VerticalAlignment="Center" Checked="FilterChanged" Unchecked="FilterChanged" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Import CSV / Excel" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Import_Click" />
+                    <Button Content="+ New Item" Style="{StaticResource PrimaryButton}" Click="NewItem_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Master-Detail Layout -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.5*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="1.0*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="8">
+                <DataGrid x:Name="ItemsGrid" IsReadOnly="True" SelectionChanged="ItemsGrid_SelectionChanged">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Code / SKU" Binding="{Binding ItemCode}" Width="0.9*" />
+                        <DataGridTextColumn Header="Item Name" Binding="{Binding Name}" Width="1.7*" />
+                        <DataGridTextColumn Header="Barcode" Binding="{Binding BarcodeValue}" Width="1.0*" />
+                        <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="0.55*" />
+                        <DataGridTextColumn Header="Price" Binding="{Binding SellingPrice, StringFormat=0.00}" Width="0.75*" />
+                        <DataGridTextColumn Header="Tax %" Binding="{Binding TaxRate, StringFormat=0.##}" Width="0.55*" />
+                        <DataGridTextColumn Header="Stock" Binding="{Binding StockQuantity, StringFormat=0.##}" Width="0.55*" />
+                        <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="55" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="EditorTitle" Text="Add New Item" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Item Code / SKU *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBox x:Name="CodeBox" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Item Name *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBox x:Name="NameBox" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Barcode Value (Optional, Unique)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBox x:Name="BarcodeBox" Margin="0,0,0,10" />
+
+                        <TextBlock Text="QR Value (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBox x:Name="QrBox" Margin="0,0,0,10" />
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Unit" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="UnitBox" Text="Pcs" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Selling Price *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="PriceBox" Text="0.00" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tax Rate (%)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="TaxBox" Text="18" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Stock Qty" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="StockBox" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Low Alert At" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="LowStockBox" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Save Item" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="SaveItem_Click" />
+                            <Button x:Name="ToggleActiveBtn" Content="Deactivate" Style="{StaticResource DangerButton}" Visibility="Collapsed" Click="ToggleActive_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

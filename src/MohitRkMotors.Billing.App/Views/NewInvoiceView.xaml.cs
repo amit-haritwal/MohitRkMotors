@@ -1,0 +1,469 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using MohitRkMotors.Billing.App.Infrastructure;
+using MohitRkMotors.Billing.App.Printing;
+using MohitRkMotors.Billing.App.Services;
+using MohitRkMotors.Billing.Core.Models;
+using MohitRkMotors.Billing.Core.Services;
+
+namespace MohitRkMotors.Billing.App.Views
+{
+    public class EditableInvoiceLine : ObservableObject
+    {
+        private string _itemCodeSnapshot = string.Empty;
+        private string _descriptionSnapshot = string.Empty;
+        private decimal _quantity = 1m;
+        private string _unit = "Pcs";
+        private decimal _unitPrice;
+        private decimal _discountPercent;
+        private decimal _taxRate;
+        private decimal _discountAmount;
+        private decimal _taxAmount;
+        private decimal _lineTotal;
+
+        public long? ItemId { get; set; }
+
+        public string ItemCodeSnapshot
+        {
+            get => _itemCodeSnapshot;
+            set => SetProperty(ref _itemCodeSnapshot, value);
+        }
+
+        public string DescriptionSnapshot
+        {
+            get => _descriptionSnapshot;
+            set => SetProperty(ref _descriptionSnapshot, value);
+        }
+
+        public decimal Quantity
+        {
+            get => _quantity;
+            set => SetProperty(ref _quantity, value);
+        }
+
+        public string Unit
+        {
+            get => _unit;
+            set => SetProperty(ref _unit, value);
+        }
+
+        public decimal UnitPrice
+        {
+            get => _unitPrice;
+            set => SetProperty(ref _unitPrice, value);
+        }
+
+        public decimal DiscountPercent
+        {
+            get => _discountPercent;
+            set => SetProperty(ref _discountPercent, value);
+        }
+
+        public decimal TaxRate
+        {
+            get => _taxRate;
+            set => SetProperty(ref _taxRate, value);
+        }
+
+        public decimal DiscountAmount
+        {
+            get => _discountAmount;
+            set => SetProperty(ref _discountAmount, value);
+        }
+
+        public decimal TaxAmount
+        {
+            get => _taxAmount;
+            set => SetProperty(ref _taxAmount, value);
+        }
+
+        public decimal LineTotal
+        {
+            get => _lineTotal;
+            set => SetProperty(ref _lineTotal, value);
+        }
+    }
+
+    public partial class NewInvoiceView : UserControl
+    {
+        private readonly AppContextService _ctx;
+        private readonly MainWindow _shell;
+        private readonly ObservableCollection<EditableInvoiceLine> _lines = new ObservableCollection<EditableInvoiceLine>();
+        private bool _isSaved;
+
+        public NewInvoiceView(AppContextService ctx, MainWindow shell)
+        {
+            _ctx = ctx;
+            _shell = shell;
+            InitializeComponent();
+
+            LinesGrid.ItemsSource = _lines;
+            LoadInitialState();
+        }
+
+        private void LoadInitialState()
+        {
+            _ctx.ReloadSettings();
+            HeaderBusinessText.Text = _ctx.Settings.BusinessName;
+            HeaderAddressText.Text = string.Join(" | ", new[] { _ctx.Settings.Address, _ctx.Settings.Phone }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            InvoiceDatePicker.SelectedDate = DateTime.Today;
+            BillTypeCombo.SelectedIndex = _ctx.Settings.DefaultBillType == BillType.TaxInvoice ? 1 : 0;
+            InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, DateTime.Today, GetSelectedBillType());
+            PaymentPanel.Visibility = _ctx.Settings.EnablePaymentTracking ? Visibility.Visible : Visibility.Collapsed;
+            InvoiceDiscountBox.IsEnabled = _ctx.CurrentUser.CanGiveDiscounts;
+            if (!_ctx.CurrentUser.CanEditPrices && LinesGrid.Columns.Count > 5)
+            {
+                LinesGrid.Columns[4].IsReadOnly = true;
+            }
+            if (!_ctx.CurrentUser.CanGiveDiscounts && LinesGrid.Columns.Count > 6)
+            {
+                LinesGrid.Columns[5].IsReadOnly = true;
+            }
+
+            var items = _ctx.ItemRepo.GetAll(includeInactive: false);
+            ItemPickerCombo.ItemsSource = items;
+
+            ApplyBillVariantVisibility();
+            RecalculateTotals();
+            Loaded += (s, e) => CustomerNameBox.Focus();
+        }
+
+        private BillType GetSelectedBillType()
+        {
+            var tag = (BillTypeCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            return tag == "TaxInvoice" ? BillType.TaxInvoice : BillType.Estimate;
+        }
+
+        private void BillTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_ctx != null && InvoiceNumberText != null)
+            {
+                var date = InvoiceDatePicker?.SelectedDate ?? DateTime.Today;
+                InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, date, GetSelectedBillType());
+            }
+            ApplyBillVariantVisibility();
+            RecalculateTotals();
+        }
+
+        private void ApplyBillVariantVisibility()
+        {
+            if (TaxLabelText == null || TaxTotalText == null || TaxColumn == null) return;
+            var isGst = GetSelectedBillType() == BillType.TaxInvoice;
+            var vis = isGst ? Visibility.Visible : Visibility.Collapsed;
+            TaxLabelText.Visibility = vis;
+            TaxTotalText.Visibility = vis;
+            TaxColumn.Visibility = vis;
+        }
+
+        private void ScanInputBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+
+            var scanned = ScanInputBox.Text?.Trim();
+            if (string.IsNullOrEmpty(scanned)) return;
+
+            var matched = _ctx.ItemRepo.ResolveByScanCode(scanned);
+            if (matched != null)
+            {
+                AddCatalogItem(matched);
+                ScanFeedbackText.Text = $"Added '{matched.Name}' ({matched.ItemCode})";
+                ScanInputBox.Clear();
+                ScanInputBox.Focus();
+            }
+            else
+            {
+                ScanFeedbackText.Text = $"Item not found for code '{scanned}'.";
+                var res = MessageBox.Show(
+                    $"No active item matched barcode/QR/code '{scanned}'.\n\nWould you like to add it as a custom line on this invoice?",
+                    "Item Not Found",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (res == MessageBoxResult.Yes)
+                {
+                    _lines.Add(new EditableInvoiceLine
+                    {
+                        ItemCodeSnapshot = scanned,
+                        DescriptionSnapshot = scanned,
+                        Quantity = 1m,
+                        Unit = "Pcs",
+                        UnitPrice = 0m,
+                        TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
+                    });
+                    RecalculateTotals();
+                    ScanInputBox.Clear();
+                }
+            }
+        }
+
+        private void ItemPickerCombo_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                AddSelectedItem();
+                e.Handled = true;
+            }
+        }
+
+        private void AddSelectedItem_Click(object sender, RoutedEventArgs e) => AddSelectedItem();
+
+        private void AddSelectedItem()
+        {
+            if (ItemPickerCombo.SelectedItem is Item item)
+            {
+                AddCatalogItem(item);
+                ItemPickerCombo.SelectedItem = null;
+                ItemPickerCombo.Text = string.Empty;
+                return;
+            }
+
+            var typed = ItemPickerCombo.Text?.Trim();
+            if (string.IsNullOrEmpty(typed)) return;
+
+            var byCode = _ctx.ItemRepo.ResolveByScanCode(typed) ??
+                         _ctx.ItemRepo.GetAll(false, typed).FirstOrDefault();
+            if (byCode != null)
+            {
+                AddCatalogItem(byCode);
+                ItemPickerCombo.Text = string.Empty;
+            }
+            else
+            {
+                MessageBox.Show($"No item matched '{typed}'.", "Item Search", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void AddCatalogItem(Item item)
+        {
+            var existing = _lines.FirstOrDefault(l => l.ItemId == item.ItemId);
+            if (existing != null)
+            {
+                existing.Quantity += 1m;
+            }
+            else
+            {
+                var isGst = GetSelectedBillType() == BillType.TaxInvoice;
+                _lines.Add(new EditableInvoiceLine
+                {
+                    ItemId = item.ItemId,
+                    ItemCodeSnapshot = item.ItemCode,
+                    DescriptionSnapshot = item.Name,
+                    Quantity = 1m,
+                    Unit = item.Unit,
+                    UnitPrice = item.SellingPrice,
+                    TaxRate = isGst ? (item.TaxRate > 0m ? item.TaxRate : _ctx.Settings.DefaultTaxRate) : 0m
+                });
+            }
+
+            RecalculateTotals();
+        }
+
+        private void AddCustomLine_Click(object sender, RoutedEventArgs e)
+        {
+            _lines.Add(new EditableInvoiceLine
+            {
+                ItemCodeSnapshot = "MISC",
+                DescriptionSnapshot = "Service / Custom Particular",
+                Quantity = 1m,
+                Unit = "Pcs",
+                UnitPrice = 0m,
+                TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
+            });
+            RecalculateTotals();
+        }
+
+        private void RemoveLine_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is EditableInvoiceLine line)
+            {
+                _lines.Remove(line);
+                RecalculateTotals();
+            }
+        }
+
+        private void LinesGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(RecalculateTotals));
+        }
+
+        private void TotalsInput_TextChanged(object sender, TextChangedEventArgs e) => RecalculateTotals();
+
+        private Invoice BuildInvoiceModel()
+        {
+            var selectedDate = InvoiceDatePicker.SelectedDate ?? DateTime.Today;
+            var invoiceDateTime = selectedDate.Date.Add(DateTime.Now.TimeOfDay);
+            var billType = GetSelectedBillType();
+
+            decimal.TryParse(InvoiceDiscountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var invDiscPct);
+            decimal.TryParse(PaidServiceBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var paidService);
+            decimal.TryParse(AmountPaidBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var paid);
+
+            var invoice = new Invoice
+            {
+                InvoiceDate = invoiceDateTime,
+                BillType = billType,
+                CustomerNameSnapshot = CustomerNameBox.Text?.Trim() ?? string.Empty,
+                CustomerPhoneSnapshot = PhoneBox.Text?.Trim() ?? string.Empty,
+                VehicleNumberSnapshot = VehicleBox.Text?.Trim() ?? string.Empty,
+                KilometersSnapshot = KilometersBox.Text?.Trim() ?? string.Empty,
+                VehicleNameSnapshot = VehicleNameBox.Text?.Trim() ?? string.Empty,
+                CustomerAddressSnapshot = AddressBox.Text?.Trim() ?? string.Empty,
+                CustomerGstinSnapshot = CustomerGstinBox.Text?.Trim() ?? string.Empty,
+                Notes = NotesBox.Text?.Trim() ?? string.Empty,
+                InvoiceDiscountPercent = invDiscPct,
+                PaidServiceAmount = Math.Max(0m, paidService),
+                AmountPaid = _ctx.Settings.EnablePaymentTracking ? Math.Max(0m, paid) : 0m,
+                PaymentMode = (PaymentModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash",
+                Status = InvoiceStatus.Final
+            };
+
+            foreach (var l in _lines)
+            {
+                invoice.Items.Add(new InvoiceItem
+                {
+                    ItemId = l.ItemId,
+                    ItemCodeSnapshot = l.ItemCodeSnapshot,
+                    DescriptionSnapshot = l.DescriptionSnapshot,
+                    Quantity = l.Quantity,
+                    Unit = l.Unit,
+                    UnitPrice = l.UnitPrice,
+                    DiscountPercent = l.DiscountPercent,
+                    TaxRate = billType == BillType.TaxInvoice ? l.TaxRate : 0m
+                });
+            }
+
+            return invoice;
+        }
+
+        private void RecalculateTotals()
+        {
+            if (SubtotalText == null) return;
+
+            var invoice = BuildInvoiceModel();
+            var summary = InvoiceCalculator.CalculateInvoice(
+                invoice,
+                _ctx.Settings.TaxMode,
+                _ctx.Settings.DiscountStage,
+                _ctx.Settings.RoundGrandTotalToNearestRupee);
+
+            for (var i = 0; i < _lines.Count && i < invoice.Items.Count; i++)
+            {
+                _lines[i].DiscountAmount = invoice.Items[i].DiscountAmount;
+                _lines[i].TaxAmount = invoice.Items[i].TaxAmount;
+                _lines[i].LineTotal = invoice.Items[i].LineTotal;
+            }
+
+            var cur = _ctx.Settings.CurrencySymbol;
+            SubtotalText.Text = $"{cur}{summary.Subtotal:0.00}";
+            DiscountTotalText.Text = $"-{cur}{summary.DiscountTotal:0.00}";
+            PaidServiceText.Text = $"{cur}{invoice.PaidServiceAmount:0.00}";
+            TaxTotalText.Text = $"{cur}{summary.TaxTotal:0.00}";
+            GrandTotalText.Text = $"{cur}{summary.GrandTotal:0.00}";
+            BalanceDueText.Text = $"Bal: {cur}{invoice.BalanceDue:0.00}";
+        }
+
+        private Invoice SaveCurrentInvoice()
+        {
+            if (string.IsNullOrWhiteSpace(CustomerNameBox.Text))
+            {
+                MessageBox.Show("Please enter the Customer Name.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CustomerNameBox.Focus();
+                return null;
+            }
+
+            if (_lines.Count == 0)
+            {
+                MessageBox.Show("Please add at least one item to the invoice.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ScanInputBox.Focus();
+                return null;
+            }
+
+            foreach (var l in _lines)
+            {
+                if (string.IsNullOrWhiteSpace(l.DescriptionSnapshot) || l.Quantity <= 0 || l.UnitPrice < 0)
+                {
+                    MessageBox.Show("Each line item must have a description, quantity > 0, and non-negative rate.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return null;
+                }
+            }
+
+            var invoice = BuildInvoiceModel();
+            InvoiceCalculator.CalculateInvoice(
+                invoice,
+                _ctx.Settings.TaxMode,
+                _ctx.Settings.DiscountStage,
+                _ctx.Settings.RoundGrandTotalToNearestRupee);
+
+            try
+            {
+                var saved = _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings, _ctx.CurrentUser.DisplayName);
+                _isSaved = true;
+
+                if (_ctx.Settings.AutoSavePdfOnInvoiceSave)
+                {
+                    var pdfDir = string.IsNullOrWhiteSpace(_ctx.Settings.PermanentPdfFolder)
+                        ? _ctx.Paths.DefaultPdfDirectory
+                        : _ctx.Settings.PermanentPdfFolder;
+                    var pdfPath = Path.Combine(pdfDir, $"{saved.InvoiceNumber.Replace('/', '-')}.pdf");
+                    InvoicePdfExporter.ExportToPdf(saved, _ctx.Settings, pdfPath);
+                }
+
+                _shell.SetStatus($"Saved Invoice {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
+                return saved;
+            }
+            catch (Exception ex)
+            {
+                _ctx.Logger.LogError("SaveInvoice", ex);
+                MessageBox.Show($"Could not save invoice: {ex.Message}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
+            }
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            var saved = SaveCurrentInvoice();
+            if (saved != null)
+            {
+                MessageBox.Show($"Invoice {saved.InvoiceNumber} saved successfully.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+                _shell.NavigateHome();
+            }
+        }
+
+        private void SaveAndPreview_Click(object sender, RoutedEventArgs e)
+        {
+            var saved = SaveCurrentInvoice();
+            if (saved != null)
+            {
+                var detail = new InvoiceDetailWindow(saved, _ctx) { Owner = _shell };
+                detail.ShowDialog();
+                _shell.NavigateHome();
+            }
+        }
+
+        private void SaveAndNew_Click(object sender, RoutedEventArgs e)
+        {
+            var saved = SaveCurrentInvoice();
+            if (saved != null)
+            {
+                MessageBox.Show($"Invoice {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+                _shell.NavigateNewInvoice();
+            }
+        }
+
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isSaved && _lines.Count > 0)
+            {
+                var confirm = MessageBox.Show("Discard unsaved invoice items?", "Confirm Cancel", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
+            _shell.NavigateHome();
+        }
+    }
+}

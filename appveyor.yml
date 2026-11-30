@@ -1,0 +1,23 @@
+version: 1.0.{build}
+image: Visual Studio 2022
+
+platform: Any CPU
+configuration: Release
+
+before_build:
+  - cmd: msbuild MohitRkMotors.Billing.sln /t:Restore /p:Configuration=Release
+
+build:
+  project: MohitRkMotors.Billing.sln
+  verbosity: minimal
+
+test_script:
+  - cmd: dotnet test tests\MohitRkMotors.Billing.Tests\MohitRkMotors.Billing.Tests.csproj -c Release --no-build
+
+after_test:
+  - cmd: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\MohitRkMotors.iss"'
+
+artifacts:
+  - path: installer\output\MohitRkMotors-Setup-*.exe
+    name: MohitRkMotorsInstaller
+    type: File

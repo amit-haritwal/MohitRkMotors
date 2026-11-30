@@ -1,0 +1,81 @@
+<Window x:Class="MohitRkMotors.Billing.App.Views.InvoiceDetailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bill / Invoice Preview &amp; Actions"
+        Width="1060" Height="780"
+        WindowStartupLocation="CenterOwner"
+        Background="#F3F5F8">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Bold" Foreground="#111827" />
+                    <TextBlock x:Name="StatusBadgeText" FontSize="12" Foreground="#4B5563" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Print" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="Print_Click" />
+                    <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="ExportPdf_Click" />
+                    <Button Content="Share WhatsApp / Email" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="Share_Click" />
+                    <Button x:Name="CancelBillBtn" Content="Cancel Bill" Style="{StaticResource DangerButton}" Margin="0,0,6,0" Click="CancelBill_Click" />
+                    <Button Content="Close (Esc)" Style="{StaticResource SecondaryButton}" IsCancel="True" Click="Close_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.65*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="0.9*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4">
+                <DocumentViewer x:Name="PreviewViewer" />
+            </Border>
+
+            <!-- Phase 2 Payments & Credit Notes Panel -->
+            <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Payments &amp; Balance" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
+                        <TextBlock x:Name="PaymentSummaryText" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+                        <TextBlock Text="Record Payment" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PayAmountBox" Grid.Column="0" ToolTip="Amount" />
+                            <ComboBox x:Name="PayModeCombo" Grid.Column="2" SelectedIndex="0">
+                                <ComboBoxItem Content="Cash" />
+                                <ComboBoxItem Content="UPI" />
+                                <ComboBoxItem Content="Card" />
+                                <ComboBoxItem Content="Bank" />
+                            </ComboBox>
+                        </Grid>
+                        <TextBox x:Name="PayRefBox" Margin="0,0,0,6" ToolTip="Reference / Notes" />
+                        <Button x:Name="AddPaymentBtn" Content="+ Add Payment" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12" Click="AddPayment_Click" />
+
+                        <ListBox x:Name="PaymentsList" Height="110" Margin="0,0,0,14" BorderBrush="#D1D5DB" />
+
+                        <TextBlock Text="Returns / Credit Notes" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
+                        <TextBlock Text="Credit Note Amount" FontSize="12" Margin="0,0,0,3" />
+                        <TextBox x:Name="CreditAmountBox" Margin="0,0,0,6" />
+                        <TextBlock Text="Reason *" FontSize="12" Margin="0,0,0,3" />
+                        <TextBox x:Name="CreditReasonBox" Margin="0,0,0,6" />
+                        <Button x:Name="IssueCreditBtn" Content="Issue Credit Note" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,0,0,10" Click="IssueCreditNote_Click" />
+                        <ListBox x:Name="CreditNotesList" Height="100" BorderBrush="#D1D5DB" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

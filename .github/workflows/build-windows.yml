@@ -1,0 +1,43 @@
+name: Build Windows 7-11 Installer
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore NuGet packages
+        run: msbuild MohitRkMotors.Billing.sln /t:Restore /p:Configuration=Release
+
+      - name: Build Solution (Release | AnyCPU)
+        run: msbuild MohitRkMotors.Billing.sln /p:Configuration=Release /p:Platform="Any CPU"
+
+      - name: Run Unit & Integration Tests
+        run: dotnet test tests/MohitRkMotors.Billing.Tests/MohitRkMotors.Billing.Tests.csproj -c Release --no-build
+
+      - name: Install Inno Setup & Build Setup.exe
+        shell: cmd
+        run: |
+          choco install innosetup -y
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\MohitRkMotors.iss
+
+      - name: Upload Single-File Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MohitRkMotors-Windows-Installer
+          path: installer/output/MohitRkMotors-Setup-*.exe

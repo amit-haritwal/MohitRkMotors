@@ -1,0 +1,225 @@
+<UserControl x:Class="MohitRkMotors.Billing.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,16">
+            <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Business Identity &amp; Invoice Header" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock Text="Business Name" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="BusinessNameBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <TextBlock Text="Tagline" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="TaglineBox" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <TextBlock Text="Top Invocation (e.g. || Shri Ganeshay Namah ||)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="InvocationBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <TextBlock Text="Default Bill Variant" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="DefaultBillTypeCombo">
+                                <ComboBoxItem Content="Estimate (Non-GST)" Tag="Estimate" />
+                                <ComboBoxItem Content="GST Tax Invoice" Tag="TaxInvoice" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4" Grid.Column="0">
+                            <TextBlock Text="Top-Left Contact (Name | Phone)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="LeftContactNameBox" Grid.Column="0" />
+                                <TextBox x:Name="LeftContactPhoneBox" Grid.Column="2" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.Column="2">
+                            <TextBlock Text="Top-Right Contact (Name | Phone)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="RightContactNameBox" Grid.Column="0" />
+                                <TextBox x:Name="RightContactPhoneBox" Grid.Column="2" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="6" Grid.Column="0">
+                            <TextBlock Text="Phone / Contact" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="PhoneBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="6" Grid.Column="2">
+                            <TextBlock Text="Email" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="EmailBox" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="8" Grid.Column="0">
+                            <TextBlock Text="Address" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="AddressBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="8" Grid.Column="2">
+                            <TextBlock Text="GSTIN / Tax ID (Required for GST Invoice)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GstinBox" CharacterCasing="Upper" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="3">
+                            <TextBlock Text="Logo Image Path (PNG/JPG)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="BrowseLogo_Click" />
+                                <TextBox x:Name="LogoPathBox" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Numbering, Tax &amp; Print Configuration" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock Text="Estimate Prefix (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="PrefixBox" CharacterCasing="Upper" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <TextBlock Text="Next Estimate Bill #" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="NextSeqBox" />
+                        </StackPanel>
+                        <CheckBox x:Name="FyResetCheck" Grid.Row="0" Grid.Column="4" Content="Reset Estimate by FY" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <TextBlock Text="GST Invoice Prefix (e.g. RKM)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GstPrefixBox" CharacterCasing="Upper" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <TextBlock Text="Next GST Invoice Seq" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="NextGstSeqBox" />
+                        </StackPanel>
+                        <CheckBox x:Name="GstFyResetCheck" Grid.Row="2" Grid.Column="4" Content="Reset GST by FY" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+
+                        <StackPanel Grid.Row="4" Grid.Column="0">
+                            <TextBlock Text="Currency Symbol" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="CurrencyBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.Column="2">
+                            <TextBlock Text="Date Format" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="DateFormatBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.Column="4">
+                            <TextBlock Text="Default Tax Rate (%)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="DefaultTaxBox" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="6" Grid.Column="0">
+                            <TextBlock Text="Tax Mode" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="TaxModeCombo">
+                                <ComboBoxItem Content="Tax Exclusive (Add Tax)" Tag="Exclusive" />
+                                <ComboBoxItem Content="Tax Inclusive (Included in Rate)" Tag="Inclusive" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Row="6" Grid.Column="2">
+                            <TextBlock Text="Discount Stage" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="DiscountStageCombo">
+                                <ComboBoxItem Content="Discount Before Tax" Tag="BeforeTax" />
+                                <ComboBoxItem Content="Discount After Tax" Tag="AfterTax" />
+                            </ComboBox>
+                        </StackPanel>
+                        <CheckBox x:Name="RoundRupeeCheck" Grid.Row="6" Grid.Column="4" Content="Round Grand Total to Whole Rupee" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+
+                        <StackPanel Grid.Row="8" Grid.Column="0">
+                            <TextBlock Text="Paper Size" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="PaperSizeCombo">
+                                <ComboBoxItem Content="A4" Tag="A4" />
+                                <ComboBoxItem Content="A5" Tag="A5" />
+                                <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />
+                                <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Row="8" Grid.Column="2">
+                            <TextBlock Text="Default Windows Printer" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="PrinterCombo" IsEditable="True" />
+                        </StackPanel>
+                        <CheckBox x:Name="PaymentTrackingCheck" Grid.Row="8" Grid.Column="4" Content="Show Paid / Balance Due on Bill" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Folders, Terms &amp; Optional PIN Lock" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+                    <TextBlock Text="Backup Folder" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBox x:Name="BackupFolderBox" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Permanent Invoices PDF Folder" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBox x:Name="PdfFolderBox" Margin="0,0,0,8" />
+                    <CheckBox x:Name="AutoPdfCheck" Content="Automatically save a PDF copy when saving an invoice" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Invoice Terms &amp; Conditions (One per line)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                    <TextBox x:Name="TermsBox" AcceptsReturn="True" Height="78" VerticalContentAlignment="Top" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <CheckBox x:Name="StockTrackingCheck" Content="Enable Automatic Stock Quantity Deduction &amp; Low-Stock Alerts" Margin="0,0,0,6" />
+                    <CheckBox x:Name="AutoDailyBackupCheck" Content="Enable Automatic Daily Database Backup on Launch" Margin="0,0,0,6" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="Keep last N auto-backups:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
+                        <TextBox x:Name="BackupRetentionBox" Width="60" Text="14" Padding="4,2" />
+                    </StackPanel>
+                    <CheckBox x:Name="MultiUserLoginCheck" Content="Enable Multi-User Login &amp; Role Permissions (Users &amp; Audit)" Margin="0,0,0,8" />
+                    <CheckBox x:Name="RequirePinCheck" Content="Require Single Operator PIN/Password on Application Launch" Margin="0,0,0,6" />
+                    <TextBlock Text="Set / Change PIN (leave blank to keep existing PIN):" FontSize="12" Margin="0,0,0,3" />
+                    <PasswordBox x:Name="NewPinBox" Width="260" HorizontalAlignment="Left" Padding="8,6" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Save All Settings" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

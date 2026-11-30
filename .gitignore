@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+TestResults/
+installer/output/
+*.user
+*.suo
+*.db
+*.log
