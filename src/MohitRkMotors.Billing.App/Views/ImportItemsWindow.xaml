@@ -4,7 +4,7 @@
         Title="Import Item Catalogue (CSV / Excel)"
         Width="900" Height="640"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/app.ico"
+        Icon="pack://application:,,,/Assets/app.png"
         Background="#F3F5F8">
     <Grid Margin="16">
         <Grid.RowDefinitions>
