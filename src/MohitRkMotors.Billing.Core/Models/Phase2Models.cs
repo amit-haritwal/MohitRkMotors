@@ -14,7 +14,8 @@ namespace MohitRkMotors.Billing.Core.Models
         All = 0,
         Paid = 1,
         Partial = 2,
-        Unpaid = 3
+        Unpaid = 3,
+        Pending = 4
     }
 
     public enum BillTypeFilter

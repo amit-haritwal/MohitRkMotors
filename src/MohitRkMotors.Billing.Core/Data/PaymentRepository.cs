@@ -117,6 +117,81 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
+        public void SetInvoicePaidAmount(long invoiceId, decimal newPaidAmount, string paymentMode, string reference = "", string actingUser = "Operator")
+        {
+            if (newPaidAmount < 0m) throw new ArgumentException("Paid amount cannot be negative.");
+
+            using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction(IsolationLevel.Serializable))
+                {
+                    decimal grandTotal;
+                    string invoiceNumber;
+                    int status;
+
+                    using (var invCmd = new SQLiteCommand(
+                        "SELECT InvoiceNumber, GrandTotal, Status FROM Invoices WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        invCmd.Parameters.AddWithValue("@id", invoiceId);
+                        using (var r = invCmd.ExecuteReader())
+                        {
+                            if (!r.Read()) throw new InvalidOperationException("Invoice not found.");
+                            invoiceNumber = r.GetString(0);
+                            grandTotal = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
+                            status = r.GetInt32(2);
+                        }
+                    }
+
+                    if (status == (int)InvoiceStatus.Cancelled)
+                        throw new InvalidOperationException("Cannot update payment for a cancelled invoice.");
+
+                    var clampedPaid = InvoiceCalculator.RoundCurrency(Math.Min(newPaidAmount, grandTotal));
+                    var newBalance = Math.Max(0m, InvoiceCalculator.RoundCurrency(grandTotal - clampedPaid));
+                    var mode = string.IsNullOrWhiteSpace(paymentMode) ? "Cash" : paymentMode.Trim();
+
+                    using (var delPay = new SQLiteCommand("DELETE FROM Payments WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        delPay.Parameters.AddWithValue("@id", invoiceId);
+                        delPay.ExecuteNonQuery();
+                    }
+
+                    if (clampedPaid > 0m)
+                    {
+                        using (var payCmd = new SQLiteCommand(@"
+                            INSERT INTO Payments (InvoiceId, PaymentDate, Amount, PaymentMode, Reference)
+                            VALUES (@invId, @date, @amt, @mode, @ref);", conn, tx))
+                        {
+                            payCmd.Parameters.AddWithValue("@invId", invoiceId);
+                            payCmd.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("o"));
+                            payCmd.Parameters.AddWithValue("@amt", Convert.ToDouble(clampedPaid, CultureInfo.InvariantCulture));
+                            payCmd.Parameters.AddWithValue("@mode", mode);
+                            payCmd.Parameters.AddWithValue("@ref", string.IsNullOrWhiteSpace(reference) ? "Updated paid amount" : reference.Trim());
+                            payCmd.ExecuteNonQuery();
+                        }
+                    }
+
+                    using (var updCmd = new SQLiteCommand(@"
+                        UPDATE Invoices
+                        SET AmountPaid = @paid, BalanceDue = @bal, PaymentMode = @mode, UpdatedAt = @now
+                        WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        updCmd.Parameters.AddWithValue("@paid", Convert.ToDouble(clampedPaid, CultureInfo.InvariantCulture));
+                        updCmd.Parameters.AddWithValue("@bal", Convert.ToDouble(newBalance, CultureInfo.InvariantCulture));
+                        updCmd.Parameters.AddWithValue("@mode", mode);
+                        updCmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("o"));
+                        updCmd.Parameters.AddWithValue("@id", invoiceId);
+                        updCmd.ExecuteNonQuery();
+                    }
+
+                    AuditRepository.Log(conn, tx, "UpdatePayment", "Invoice", invoiceNumber,
+                        $"Paid={clampedPaid:0.00}, Balance={newBalance:0.00}, Mode={mode}", actingUser);
+
+                    tx.Commit();
+                }
+            }
+        }
+
         public CustomerLedgerSummary GetCustomerLedger(long customerId, BillTypeFilter billTypeFilter = BillTypeFilter.All)
         {
             var ledger = new CustomerLedgerSummary { CustomerId = customerId };

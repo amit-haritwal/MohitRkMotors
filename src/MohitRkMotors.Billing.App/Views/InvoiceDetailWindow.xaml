@@ -52,17 +52,27 @@
             <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Padding="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="Payments &amp; Balance" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
-                        <TextBlock x:Name="PaymentSummaryText" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Payment &amp; Balance" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                            <Border x:Name="PayStatusBadge" DockPanel.Dock="Right" HorizontalAlignment="Right" CornerRadius="4" Padding="8,3" Background="#FEE2E2">
+                                <TextBlock x:Name="PayStatusBadgeText" Text="UNPAID" FontSize="11" FontWeight="Bold" Foreground="#991B1B" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="PaymentSummaryText" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" />
 
-                        <TextBlock Text="Record Payment" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <WrapPanel Margin="0,0,0,10">
+                            <Button x:Name="MarkFullPaidBtn" Content="Mark 100% Paid" Style="{StaticResource PrimaryButton}" Margin="0,0,6,6" Click="MarkFullPaid_Click" />
+                            <Button x:Name="MarkUnpaidBtn" Content="Mark Unpaid (₹0)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="MarkUnpaid_Click" />
+                        </WrapPanel>
+
+                        <TextBlock Text="Set / Edit Paid Amount" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="PayAmountBox" Grid.Column="0" ToolTip="Amount" />
+                            <TextBox x:Name="PayAmountBox" Grid.Column="0" ToolTip="Total paid amount" />
                             <ComboBox x:Name="PayModeCombo" Grid.Column="2" SelectedIndex="0">
                                 <ComboBoxItem Content="Cash" />
                                 <ComboBoxItem Content="UPI" />
@@ -70,10 +80,10 @@
                                 <ComboBoxItem Content="Bank" />
                             </ComboBox>
                         </Grid>
-                        <TextBox x:Name="PayRefBox" Margin="0,0,0,6" ToolTip="Reference / Notes" />
-                        <Button x:Name="AddPaymentBtn" Content="+ Add Payment" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12" Click="AddPayment_Click" />
+                        <TextBox x:Name="PayRefBox" Margin="0,0,0,6" ToolTip="Reference / Notes (Optional)" />
+                        <Button x:Name="AddPaymentBtn" Content="Save Paid Amount" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12" Click="AddPayment_Click" />
 
-                        <ListBox x:Name="PaymentsList" Height="110" Margin="0,0,0,14" BorderBrush="#D1D5DB" />
+                        <ListBox x:Name="PaymentsList" Height="95" Margin="0,0,0,14" BorderBrush="#D1D5DB" />
 
                         <TextBlock Text="Returns / Credit Notes" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
                         <TextBlock Text="Credit Note Amount" FontSize="12" Margin="0,0,0,3" />

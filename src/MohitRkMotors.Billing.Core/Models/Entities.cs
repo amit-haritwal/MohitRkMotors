@@ -118,6 +118,19 @@ namespace MohitRkMotors.Billing.Core.Models
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public List<InvoiceItem> Items { get; set; } = new List<InvoiceItem>();
+
+        public string BillVariantLabel => BillType == BillType.TaxInvoice ? "GST Invoice" : "Kachha Bill";
+
+        public string PaymentStatusLabel
+        {
+            get
+            {
+                if (Status == InvoiceStatus.Cancelled) return "Cancelled";
+                if (BalanceDue <= 0.009m) return "Paid";
+                if (AmountPaid > 0.009m) return "Partial";
+                return "Unpaid";
+            }
+        }
     }
 
     public class InvoiceItem
@@ -209,6 +222,9 @@ namespace MohitRkMotors.Billing.Core.Models
     {
         public int TodayInvoiceCount { get; set; }
         public decimal TodayBilledTotal { get; set; }
+        public int PendingInvoiceCount { get; set; }
+        public decimal PendingTotalAmount { get; set; }
+        public int TotalInvoiceCount { get; set; }
         public string LatestInvoiceNumber { get; set; } = "-";
         public int ActiveItemCount { get; set; }
         public int LowStockItemCount { get; set; }

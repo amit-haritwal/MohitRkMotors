@@ -44,39 +44,49 @@
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14">
                 <StackPanel>
                     <TextBlock Text="Bills Today" FontSize="12" Foreground="#4B5563" />
-                    <TextBlock x:Name="TodayCountText" Text="0" FontSize="24" FontWeight="Bold" Foreground="#111827" Margin="0,4,0,0" />
+                    <TextBlock x:Name="TodayCountText" Text="0" FontSize="22" FontWeight="Bold" Foreground="#111827" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14">
                 <StackPanel>
                     <TextBlock Text="Total Billed Today" FontSize="12" Foreground="#4B5563" />
-                    <TextBlock x:Name="TodayTotalText" Text="₹0.00" FontSize="24" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0" />
+                    <TextBlock x:Name="TodayTotalText" Text="₹0.00" FontSize="22" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="4" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Button Grid.Column="4" Click="PendingBills_Click" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" Padding="14" HorizontalContentAlignment="Left" Cursor="Hand" ToolTip="Click to view all unpaid / pending bills">
+                <StackPanel>
+                    <TextBlock Text="Pending / Unpaid Bills" FontSize="12" Foreground="#991B1B" FontWeight="SemiBold" />
+                    <TextBlock x:Name="PendingCountText" Text="0 bills" FontSize="18" FontWeight="Bold" Foreground="#B91C1C" Margin="0,4,0,0" />
+                    <TextBlock x:Name="PendingAmountText" Text="₹0.00 due" FontSize="12" FontWeight="SemiBold" Foreground="#7F1D1D" Margin="0,2,0,0" />
+                </StackPanel>
+            </Button>
+
+            <Border Grid.Column="6" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14">
                 <StackPanel>
                     <TextBlock Text="Latest Bill No." FontSize="12" Foreground="#4B5563" />
-                    <TextBlock x:Name="LatestInvoiceText" Text="-" FontSize="20" FontWeight="Bold" Foreground="#111827" Margin="0,6,0,0" />
+                    <TextBlock x:Name="LatestInvoiceText" Text="-" FontSize="18" FontWeight="Bold" Foreground="#111827" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="6" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Border Grid.Column="8" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14">
                 <StackPanel>
                     <TextBlock Text="Last Backup Status" FontSize="12" Foreground="#4B5563" />
-                    <TextBlock x:Name="BackupStatusText" Text="Never backed up" FontSize="14" FontWeight="SemiBold" Foreground="#111827" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    <TextBlock x:Name="BackupStatusText" Text="Never backed up" FontSize="13" FontWeight="SemiBold" Foreground="#111827" Margin="0,6,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </Grid>

@@ -30,11 +30,23 @@ namespace MohitRkMotors.Billing.App.Views
         private const int PageSize = 50;
         private int _totalCount;
 
-        public BillsHistorySearchView(AppContextService ctx, MainWindow shell, bool focusSearch = false)
+        public BillsHistorySearchView(AppContextService ctx, MainWindow shell, bool focusSearch = false, PaymentStatusFilter initialPaymentFilter = PaymentStatusFilter.All)
         {
             _ctx = ctx;
             _shell = shell;
             InitializeComponent();
+            if (initialPaymentFilter != PaymentStatusFilter.All)
+            {
+                var targetTag = initialPaymentFilter.ToString();
+                foreach (ComboBoxItem item in PaymentFilterCombo.Items)
+                {
+                    if (string.Equals(item.Tag?.ToString(), targetTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        PaymentFilterCombo.SelectedItem = item;
+                        break;
+                    }
+                }
+            }
             _isUiReady = true;
 
             LoadBills(showSuggestions: false);

@@ -68,8 +68,37 @@ namespace MohitRkMotors.Billing.App.Views
             PaymentSummaryText.Text =
                 $"Grand Total: {cur}{_invoice.GrandTotal:0.00}\nPaid: {cur}{_invoice.AmountPaid:0.00}   |   Balance Due: {cur}{_invoice.BalanceDue:0.00}";
 
+            PayAmountBox.Text = _invoice.AmountPaid.ToString("0.00", CultureInfo.InvariantCulture);
+
+            if (_invoice.Status == InvoiceStatus.Cancelled)
+            {
+                PayStatusBadgeText.Text = "CANCELLED";
+                PayStatusBadgeText.Foreground = System.Windows.Media.Brushes.DimGray;
+                PayStatusBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(229, 231, 235));
+            }
+            else if (_invoice.BalanceDue <= 0.009m)
+            {
+                PayStatusBadgeText.Text = "PAID (100%)";
+                PayStatusBadgeText.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(6, 95, 70));
+                PayStatusBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(209, 250, 229));
+            }
+            else if (_invoice.AmountPaid > 0.009m)
+            {
+                PayStatusBadgeText.Text = "PARTIAL";
+                PayStatusBadgeText.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(146, 64, 14));
+                PayStatusBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(254, 243, 199));
+            }
+            else
+            {
+                PayStatusBadgeText.Text = "UNPAID";
+                PayStatusBadgeText.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(153, 27, 27));
+                PayStatusBadge.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(254, 226, 226));
+            }
+
             var isCancelled = _invoice.Status == InvoiceStatus.Cancelled;
             CancelBillBtn.IsEnabled = !isCancelled;
+            MarkFullPaidBtn.IsEnabled = !isCancelled && _invoice.BalanceDue > 0.009m;
+            MarkUnpaidBtn.IsEnabled = !isCancelled && _invoice.AmountPaid > 0.009m;
             AddPaymentBtn.IsEnabled = !isCancelled;
             IssueCreditBtn.IsEnabled = !isCancelled;
 
@@ -172,20 +201,33 @@ namespace MohitRkMotors.Billing.App.Views
             }
         }
 
+        private void MarkFullPaid_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyPaidAmount(_invoice.GrandTotal, "100% Paid");
+        }
+
+        private void MarkUnpaid_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyPaidAmount(0m, "Marked Unpaid");
+        }
+
         private void AddPayment_Click(object sender, RoutedEventArgs e)
         {
-            if (!decimal.TryParse(PayAmountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var amt) || amt <= 0m)
+            if (!decimal.TryParse(PayAmountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var amt) || amt < 0m)
             {
-                MessageBox.Show("Enter a positive payment amount.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Enter a valid non-negative paid amount.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            ApplyPaidAmount(amt, PayRefBox.Text);
+        }
 
+        private void ApplyPaidAmount(decimal amount, string reference)
+        {
             try
             {
                 var mode = (PayModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash";
-                _ctx.PaymentRepo.RecordPayment(_invoice.InvoiceId, amt, mode, PayRefBox.Text);
+                _ctx.PaymentRepo.SetInvoicePaidAmount(_invoice.InvoiceId, amount, mode, reference);
                 _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
-                PayAmountBox.Clear();
                 PayRefBox.Clear();
                 RefreshView();
             }

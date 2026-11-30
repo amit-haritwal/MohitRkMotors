@@ -132,7 +132,8 @@ namespace MohitRkMotors.Billing.App.Views
             PlaceOfSupplyCombo.ItemsSource = IndianStates.All;
             PlaceOfSupplyCombo.Text = _ctx.Settings.BusinessStateCodeAndName;
             InterStateCheck.IsChecked = false;
-            PaymentPanel.Visibility = _ctx.Settings.EnablePaymentTracking ? Visibility.Visible : Visibility.Collapsed;
+            PaymentQuickCombo.SelectedIndex = 0;
+            AmountPaidBox.Text = "0";
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
             ItemPickerCombo.ItemsSource = items;
@@ -494,7 +495,13 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void TotalsInput_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (!_isUiReady) return;
+            if (!_isUiReady || _isRecalculating) return;
+            if (sender == AmountPaidBox && PaymentQuickCombo != null && PaymentQuickCombo.SelectedIndex != 2)
+            {
+                _isRecalculating = true;
+                PaymentQuickCombo.SelectedIndex = 2; // Switch to Custom when user types an amount
+                _isRecalculating = false;
+            }
             RecalculateTotals();
         }
 
@@ -526,7 +533,7 @@ namespace MohitRkMotors.Billing.App.Views
                 Notes = NotesBox.Text?.Trim() ?? string.Empty,
                 InvoiceDiscountPercent = invDiscPct,
                 PaidServiceAmount = Math.Max(0m, paidService),
-                AmountPaid = _ctx.Settings.EnablePaymentTracking ? Math.Max(0m, paid) : 0m,
+                AmountPaid = Math.Max(0m, paid),
                 PaymentMode = (PaymentModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash",
                 Status = InvoiceStatus.Final
             };
@@ -578,12 +585,47 @@ namespace MohitRkMotors.Billing.App.Views
                 PaidServiceText.Text = $"{cur}{invoice.PaidServiceAmount:0.00}";
                 TaxTotalText.Text = $"{cur}{summary.TaxTotal:0.00}";
                 GrandTotalText.Text = $"{cur}{summary.GrandTotal:0.00}";
-                BalanceDueText.Text = $"Bal: {cur}{invoice.BalanceDue:0.00}";
+
+                var payTag = (PaymentQuickCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+                if (payTag == "Full")
+                {
+                    AmountPaidBox.Text = summary.GrandTotal.ToString("0.00", CultureInfo.InvariantCulture);
+                    invoice.AmountPaid = summary.GrandTotal;
+                    invoice.BalanceDue = 0m;
+                }
+                else if (payTag == "Unpaid")
+                {
+                    AmountPaidBox.Text = "0";
+                    invoice.AmountPaid = 0m;
+                    invoice.BalanceDue = summary.GrandTotal;
+                }
+
+                if (invoice.BalanceDue <= 0.009m && summary.GrandTotal > 0m)
+                {
+                    BalanceDueText.Text = "Paid (100%)";
+                    BalanceDueText.Foreground = System.Windows.Media.Brushes.DarkGreen;
+                }
+                else if (invoice.AmountPaid > 0.009m)
+                {
+                    BalanceDueText.Text = $"Partial | Bal: {cur}{invoice.BalanceDue:0.00}";
+                    BalanceDueText.Foreground = System.Windows.Media.Brushes.DarkOrange;
+                }
+                else
+                {
+                    BalanceDueText.Text = $"Unpaid | Bal: {cur}{invoice.BalanceDue:0.00}";
+                    BalanceDueText.Foreground = System.Windows.Media.Brushes.Crimson;
+                }
             }
             finally
             {
                 _isRecalculating = false;
             }
+        }
+
+        private void PaymentQuickCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady || _isRecalculating) return;
+            RecalculateTotals();
         }
 
         private void CustomerGstinBox_TextChanged(object sender, TextChangedEventArgs e)

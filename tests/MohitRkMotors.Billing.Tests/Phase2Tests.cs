@@ -309,6 +309,35 @@ namespace MohitRkMotors.Billing.Tests
 
             Assert.IsNull(_invoiceRepo.GetById(saved.InvoiceId));
             Assert.AreEqual(10m, _itemRepo.GetById(item.ItemId).StockQuantity);
+
+            // Direct SetInvoicePaidAmount + Pending filter + DashboardSummary pending counts
+            var inv2 = new Invoice
+            {
+                BillType = BillType.TaxInvoice,
+                CustomerNameSnapshot = "Pending Pay Customer",
+                VehicleNumberSnapshot = "RJ14PAY001",
+                AmountPaid = 0m
+            };
+            inv2.Items.Add(new InvoiceItem { DescriptionSnapshot = "Oil Filter", Quantity = 1m, UnitPrice = 500m, TaxRate = 18m });
+            InvoiceCalculator.CalculateInvoice(inv2, settings.TaxMode, settings.DiscountStage, false);
+            var saved2 = _invoiceRepo.CreateInvoice(inv2, settings);
+
+            Assert.AreEqual("Unpaid", saved2.PaymentStatusLabel);
+            Assert.AreEqual(1, _invoiceRepo.SearchAndFilter(null, InvoiceSearchType.Universal, null, null, PaymentStatusFilter.Pending).TotalCount);
+            var dashBefore = _invoiceRepo.GetDashboardSummary(settings);
+            Assert.AreEqual(1, dashBefore.PendingInvoiceCount);
+
+            var payRepo = new PaymentRepository(_paths);
+            payRepo.SetInvoicePaidAmount(saved2.InvoiceId, 200m, "UPI", "Advance");
+            var partial = _invoiceRepo.GetById(saved2.InvoiceId);
+            Assert.AreEqual("Partial", partial.PaymentStatusLabel);
+            Assert.AreEqual(200m, partial.AmountPaid);
+
+            payRepo.SetInvoicePaidAmount(saved2.InvoiceId, saved2.GrandTotal, "Cash", "Full");
+            var full = _invoiceRepo.GetById(saved2.InvoiceId);
+            Assert.AreEqual("Paid", full.PaymentStatusLabel);
+            Assert.AreEqual(0m, full.BalanceDue);
+            Assert.AreEqual(0, _invoiceRepo.SearchAndFilter(null, InvoiceSearchType.Universal, null, null, PaymentStatusFilter.Pending).TotalCount);
         }
     }
 }

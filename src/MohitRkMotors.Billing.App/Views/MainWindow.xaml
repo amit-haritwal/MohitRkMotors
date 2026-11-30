@@ -10,7 +10,7 @@
         KeyDown="Window_KeyDown">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="195" />
+            <ColumnDefinition Width="205" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -35,31 +35,40 @@
                 </StackPanel>
 
                 <StackPanel>
-                    <Button Content="Home" Click="NavHome_Click" Style="{StaticResource SidebarButton}" Background="#1F2937" FontWeight="SemiBold" Margin="0,0,0,6" />
-                    <Button Content="New Invoice" Click="NavNewInvoice_Click" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Left" Padding="12,10" Margin="0,0,0,6" />
-                    <Button Content="Bills &amp; Search" Click="NavBillsSearch_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,14" />
+                    <Button x:Name="NavHomeBtn" Content="Home" Click="NavHome_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
+                    <Button x:Name="NavNewInvoiceBtn" Content="New Invoice" Click="NavNewInvoice_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
+                    <Button x:Name="NavBillsSearchBtn" Content="Bills &amp; Search" Click="NavBillsSearch_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,14" />
                     <TextBlock Text="MANAGEMENT" Foreground="#9CA3AF" FontSize="10" FontWeight="Bold" Margin="8,4,0,6" />
-                    <Button Content="Item Catalogue" Click="NavItems_Click" Style="{StaticResource SidebarButton}" />
-                    <Button Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />
-                    <Button Content="Sales &amp; GST Reports" Click="NavReports_Click" Style="{StaticResource SidebarButton}" />
-                    <Button Content="Backup &amp; Restore" Click="NavBackup_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavItemsBtn" Content="Item Catalogue" Click="NavItems_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavCustomersBtn" Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavReportsBtn" Content="Sales &amp; GST Reports" Click="NavReports_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavBackupBtn" Content="Backup &amp; Restore" Click="NavBackup_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavAppStatusBtn" Content="App Status &amp; Info" Click="NavAppStatus_Click" Style="{StaticResource SidebarButton}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- Main Content + Status Bar -->
+        <!-- Main Content + Footer Status Bar -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
-                <RowDefinition Height="30" />
+                <RowDefinition Height="34" />
             </Grid.RowDefinitions>
 
             <ContentControl x:Name="MainContent" Grid.Row="0" Margin="18" />
 
             <Border Grid.Row="1" Background="#E5E7EB" BorderBrush="#D1D5DB" BorderThickness="0,1,0,0" Padding="14,0">
                 <DockPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="StatusMessageText" DockPanel.Dock="Left" Text="Ready — Offline Mode" FontSize="12" Foreground="#1F2937" />
-                    <TextBlock x:Name="DbBackupStatusText" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="12" Foreground="#374151" />
+                    <TextBlock x:Name="StatusMessageText" DockPanel.Dock="Left" Text="Ready — Offline Mode" FontSize="12" Foreground="#1F2937" VerticalAlignment="Center" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="DbBackupStatusText" FontSize="11.5" Foreground="#4B5563" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <TextBlock FontSize="11.5" Foreground="#374151" VerticalAlignment="Center">
+                            <Run Text="Developed by Manshy Private Limited  |  © 2026 All Rights Reserved  |  " />
+                            <Hyperlink NavigateUri="https://amitharitwal.vercel.app" RequestNavigate="PortfolioLink_RequestNavigate" Foreground="#1D4ED8">
+                                <Run Text="amitharitwal.vercel.app" />
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
                 </DockPanel>
             </Border>
         </Grid>

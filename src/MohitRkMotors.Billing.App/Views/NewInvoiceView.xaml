@@ -260,16 +260,21 @@
                     <TextBlock Grid.Row="4" Grid.Column="0" Text="G. Total:" FontSize="16" FontWeight="Bold" Foreground="#111827" Margin="0,6,0,0" />
                     <TextBlock x:Name="GrandTotalText" Grid.Row="4" Grid.Column="1" Text="₹0.00" FontSize="18" FontWeight="Bold" Foreground="#1E40AF" TextAlignment="Right" Margin="0,6,0,0" />
 
-                    <StackPanel x:Name="PaymentPanel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-                        <TextBlock Text="Paid:" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox x:Name="AmountPaidBox" Width="90" Text="0" Padding="4,2" TextChanged="TotalsInput_TextChanged" />
-                        <ComboBox x:Name="PaymentModeCombo" Width="90" Margin="8,0,8,0" SelectedIndex="0">
+                    <StackPanel x:Name="PaymentPanel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="Payment:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox x:Name="PaymentQuickCombo" Width="105" Margin="0,0,6,0" SelectedIndex="0" SelectionChanged="PaymentQuickCombo_SelectionChanged">
+                            <ComboBoxItem Content="Unpaid" Tag="Unpaid" />
+                            <ComboBoxItem Content="100% Paid" Tag="Full" />
+                            <ComboBoxItem Content="Custom" Tag="Custom" />
+                        </ComboBox>
+                        <TextBox x:Name="AmountPaidBox" Width="76" Text="0" Padding="4,2" TextChanged="TotalsInput_TextChanged" ToolTip="Amount paid by customer" />
+                        <ComboBox x:Name="PaymentModeCombo" Width="76" Margin="6,0,6,0" SelectedIndex="0">
                             <ComboBoxItem Content="Cash" />
                             <ComboBoxItem Content="UPI" />
                             <ComboBoxItem Content="Card" />
                             <ComboBoxItem Content="Bank" />
                         </ComboBox>
-                        <TextBlock x:Name="BalanceDueText" Text="Bal: ₹0.00" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="BalanceDueText" Text="Bal: ₹0.00" FontSize="12" FontWeight="Bold" Foreground="#B91C1C" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </Grid>

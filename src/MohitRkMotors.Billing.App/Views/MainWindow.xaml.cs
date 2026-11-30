@@ -1,6 +1,10 @@
 using System;
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Navigation;
 using MohitRkMotors.Billing.App.Services;
 using MohitRkMotors.Billing.Core.Models;
 using MohitRkMotors.Billing.Core.Services;
@@ -10,20 +14,40 @@ namespace MohitRkMotors.Billing.App.Views
     public partial class MainWindow : Window
     {
         private readonly AppContextService _ctx;
+        private readonly Button[] _navButtons;
+        private static readonly Brush ActiveNavBg = new SolidColorBrush(Color.FromRgb(37, 99, 235));
+        private static readonly Brush InactiveNavBg = Brushes.Transparent;
 
         public MainWindow(AppContextService ctx)
         {
             _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
             InitializeComponent();
+            _navButtons = new[]
+            {
+                NavHomeBtn, NavNewInvoiceBtn, NavBillsSearchBtn,
+                NavItemsBtn, NavCustomersBtn, NavReportsBtn,
+                NavBackupBtn, NavAppStatusBtn
+            };
             RefreshShellHeader();
             NavigateHome();
+        }
+
+        private void HighlightActiveNav(Button activeButton)
+        {
+            foreach (var btn in _navButtons)
+            {
+                if (btn == null) continue;
+                var isActive = btn == activeButton;
+                btn.Background = isActive ? ActiveNavBg : InactiveNavBg;
+                btn.FontWeight = isActive ? FontWeights.Bold : FontWeights.Normal;
+            }
         }
 
         public void RefreshShellHeader()
         {
             SidebarBusinessName.Text = _ctx.Settings.BusinessName;
             var dbOk = _ctx.Migrator.CheckIntegrity();
-            DbBackupStatusText.Text = $"DB: {(dbOk ? "Healthy" : "Check Needed")}   |   Backup: {_ctx.Settings.LastBackupStatus}";
+            DbBackupStatusText.Text = $"DB: {(dbOk ? "Healthy" : "Check Needed")} | Backup: {_ctx.Settings.LastBackupStatus}";
         }
 
         public void SetStatus(string message)
@@ -34,44 +58,58 @@ namespace MohitRkMotors.Billing.App.Views
         public void NavigateHome()
         {
             RefreshShellHeader();
+            HighlightActiveNav(NavHomeBtn);
             MainContent.Content = new HomeView(_ctx, this);
             SetStatus("Home — Ready (Offline)");
         }
 
         public void NavigateNewInvoice()
         {
+            HighlightActiveNav(NavNewInvoiceBtn);
             MainContent.Content = new NewInvoiceView(_ctx, this);
             SetStatus("Creating new invoice — Tab/Enter for fast entry");
         }
 
-        public void NavigateBillsHistorySearch(bool focusSearch = false)
+        public void NavigateBillsHistorySearch(bool focusSearch = false, PaymentStatusFilter initialPaymentFilter = PaymentStatusFilter.All)
         {
-            MainContent.Content = new BillsHistorySearchView(_ctx, this, focusSearch);
+            HighlightActiveNav(NavBillsSearchBtn);
+            MainContent.Content = new BillsHistorySearchView(_ctx, this, focusSearch, initialPaymentFilter);
             SetStatus("Invoice History & Search — type to search live");
         }
 
         public void NavigateItems()
         {
+            HighlightActiveNav(NavItemsBtn);
             MainContent.Content = new ItemsView(_ctx, this);
             SetStatus("Managing item catalogue");
         }
 
         public void NavigateCustomers()
         {
+            HighlightActiveNav(NavCustomersBtn);
             MainContent.Content = new CustomersView(_ctx, this);
             SetStatus("Viewing customers & account ledger");
         }
 
         public void NavigateReports()
         {
+            HighlightActiveNav(NavReportsBtn);
             MainContent.Content = new ReportsView(_ctx, this);
             SetStatus("Sales & GST reports");
         }
 
         public void NavigateBackup()
         {
+            HighlightActiveNav(NavBackupBtn);
             MainContent.Content = new BackupView(_ctx, this);
             SetStatus("Backup & restore");
+        }
+
+        public void NavigateAppStatus()
+        {
+            HighlightActiveNav(NavAppStatusBtn);
+            MainContent.Content = new AppStatusView(_ctx);
+            SetStatus("Application status & configuration (Read-Only)");
         }
 
         public bool VerifyAdminAccess(string actionDescription, Window owner = null)
@@ -106,6 +144,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (!VerifyAdminAccess("open Settings & System Status"))
                 return;
 
+            HighlightActiveNav(null);
             MainContent.Content = new SettingsView(_ctx, this);
             SetStatus("Protected Settings & System Status");
         }
@@ -117,6 +156,17 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
         private void NavBackup_Click(object sender, RoutedEventArgs e) => NavigateBackup();
+        private void NavAppStatus_Click(object sender, RoutedEventArgs e) => NavigateAppStatus();
+
+        private void PortfolioLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch { }
+            e.Handled = true;
+        }
 
         private void Window_KeyDown(object sender, KeyEventArgs e)
         {

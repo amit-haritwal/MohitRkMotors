@@ -352,6 +352,9 @@ namespace MohitRkMotors.Billing.Core.Data
                 case PaymentStatusFilter.Unpaid:
                     paymentClause = "AND AmountPaid <= 0.009 AND BalanceDue > 0.009 AND Status <> 2";
                     break;
+                case PaymentStatusFilter.Pending:
+                    paymentClause = "AND BalanceDue > 0.009 AND Status <> 2";
+                    break;
                 default:
                     paymentClause = string.Empty;
                     break;
@@ -478,6 +481,9 @@ namespace MohitRkMotors.Billing.Core.Data
                     break;
                 case PaymentStatusFilter.Unpaid:
                     paymentClause = "AND AmountPaid <= 0.009 AND BalanceDue > 0.009 AND Status <> 2";
+                    break;
+                case PaymentStatusFilter.Pending:
+                    paymentClause = "AND BalanceDue > 0.009 AND Status <> 2";
                     break;
                 default:
                     paymentClause = string.Empty;
@@ -624,6 +630,26 @@ namespace MohitRkMotors.Billing.Core.Data
                                 summary.TodayBilledTotal = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
                             }
                         }
+                    }
+
+                    using (var cmd = new SQLiteCommand(@"
+                        SELECT COUNT(1), IFNULL(SUM(BalanceDue), 0)
+                        FROM Invoices
+                        WHERE BalanceDue > 0.009 AND Status <> 2;", conn))
+                    {
+                        using (var r = cmd.ExecuteReader())
+                        {
+                            if (r.Read())
+                            {
+                                summary.PendingInvoiceCount = r.GetInt32(0);
+                                summary.PendingTotalAmount = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
+                            }
+                        }
+                    }
+
+                    using (var cmd = new SQLiteCommand("SELECT COUNT(1) FROM Invoices WHERE Status <> 2;", conn))
+                    {
+                        summary.TotalInvoiceCount = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
                     using (var cmd = new SQLiteCommand("SELECT InvoiceNumber FROM Invoices ORDER BY InvoiceId DESC LIMIT 1;", conn))

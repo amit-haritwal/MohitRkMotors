@@ -29,11 +29,14 @@ namespace MohitRkMotors.Billing.App.Views
 
             TodayCountText.Text = summary.TodayInvoiceCount.ToString();
             TodayTotalText.Text = $"{_ctx.Settings.CurrencySymbol}{summary.TodayBilledTotal:0.00}";
+            PendingCountText.Text = $"{summary.PendingInvoiceCount} bill(s)";
+            PendingAmountText.Text = $"{_ctx.Settings.CurrencySymbol}{summary.PendingTotalAmount:0.00} due";
             LatestInvoiceText.Text = summary.LatestInvoiceNumber;
             BackupStatusText.Text = summary.LastBackupStatus;
         }
 
         private void NewInvoice_Click(object sender, RoutedEventArgs e) => _shell.NavigateNewInvoice();
         private void BillsHistorySearch_Click(object sender, RoutedEventArgs e) => _shell.NavigateBillsHistorySearch(focusSearch: true);
+        private void PendingBills_Click(object sender, RoutedEventArgs e) => _shell.NavigateBillsHistorySearch(focusSearch: false, initialPaymentFilter: Core.Models.PaymentStatusFilter.Pending);
     }
 }
