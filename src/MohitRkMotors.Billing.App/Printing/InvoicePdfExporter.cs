@@ -38,7 +38,7 @@ namespace MohitRkMotors.Billing.App.Printing
             var fontSub = new XFont("Arial", isThermal ? 7 : (isA5 ? 7.8 : 9), XFontStyle.Regular);
             var fontBold = new XFont("Arial", isThermal ? 7.5 : (isA5 ? 8.2 : 9.5), XFontStyle.Bold);
             var fontBody = new XFont("Arial", isThermal ? 7 : (isA5 ? 8 : 9), XFontStyle.Regular);
-            var fontTitle = new XFont("Arial", isThermal ? 8.5 : (isA5 ? 9.5 : 11), XFontStyle.BoldUnderline);
+            var fontTitle = new XFont("Arial", isThermal ? 8.5 : (isA5 ? 9.5 : 11), XFontStyle.Bold | XFontStyle.Underline);
 
             var boxTop = margin;
             var innerPad = isThermal ? 0.0 : 6.0;
