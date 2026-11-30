@@ -277,8 +277,9 @@ namespace MohitRkMotors.Billing.Core.Services
         private static List<Dictionary<string, string>> ReadExcelRows(string filePath)
         {
             var rows = new List<Dictionary<string, string>>();
-            foreach (IDictionary<string, object> item in MiniExcel.Query(filePath, useHeaderRow: true))
+            foreach (var obj in (System.Collections.IEnumerable)MiniExcel.Query(filePath, useHeaderRow: true))
             {
+                if (!(obj is IDictionary<string, object> item)) continue;
                 var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var hasAnyValue = false;
                 foreach (var kv in item)
