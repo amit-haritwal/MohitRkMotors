@@ -87,6 +87,7 @@ namespace MohitRkMotors.Billing.Core.Data
             var normPhone = NormalizationHelper.NormalizePhone(trimmed);
             var normVeh = NormalizationHelper.NormalizeVehicleRegistration(trimmed);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenNamePhone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             string invWhere;
             string custWhere;
@@ -137,8 +138,10 @@ namespace MohitRkMotors.Billing.Core.Data
                             var addr = r.GetString(5);
                             var gstin = r.GetString(6);
 
-                            var key = $"{name}|{NormalizationHelper.NormalizePhone(phone)}|{NormalizationHelper.NormalizeVehicleRegistration(vehNo)}";
+                            var normRowPhone = NormalizationHelper.NormalizePhone(phone);
+                            var key = $"{name}|{normRowPhone}|{NormalizationHelper.NormalizeVehicleRegistration(vehNo)}";
                             if (!seen.Add(key)) continue;
+                            seenNamePhone.Add($"{name}|{normRowPhone}");
 
                             list.Add(new CustomerVehicleProfile
                             {
@@ -175,7 +178,10 @@ namespace MohitRkMotors.Billing.Core.Data
                             {
                                 var name = r.GetString(1);
                                 var phone = r.GetString(2);
-                                var key = $"{name}|{NormalizationHelper.NormalizePhone(phone)}|";
+                                var normRowPhone = NormalizationHelper.NormalizePhone(phone);
+                                var namePhoneKey = $"{name}|{normRowPhone}";
+                                if (!seenNamePhone.Add(namePhoneKey)) continue;
+                                var key = $"{namePhoneKey}|";
                                 if (!seen.Add(key)) continue;
 
                                 list.Add(new CustomerVehicleProfile
