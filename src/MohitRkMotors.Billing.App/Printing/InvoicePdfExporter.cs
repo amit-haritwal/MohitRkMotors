@@ -33,365 +33,264 @@ namespace MohitRkMotors.Billing.App.Printing
 
             var margin = isThermal ? 10.0 : (isA5 ? 18.0 : 28.0);
             var width = page.Width.Point - (margin * 2);
-            double y = margin;
+            double y = margin + 4;
 
-            var baseFontSize = isThermal ? 7.0 : (isA5 ? 7.6 : (isA3 ? 10.5 : 8.6));
-            var fontBold = new XFont("Arial", baseFontSize, XFontStyle.Bold);
-            var fontBody = new XFont("Arial", baseFontSize, XFontStyle.Regular);
-            var fontSmall = new XFont("Arial", Math.Max(6.5, baseFontSize - 1.0), XFontStyle.Regular);
-            var fontItalic = new XFont("Arial", baseFontSize, XFontStyle.Italic);
-            var fontTitle = new XFont("Arial", baseFontSize + 2.5, XFontStyle.Bold);
-            var fontDeclTitle = new XFont("Arial", Math.Max(6.5, baseFontSize - 0.5), XFontStyle.Underline);
+            var baseFont = isThermal ? 7.0 : (isA5 ? 7.8 : (isA3 ? 10.5 : 8.8));
+            var fontBusiness = new XFont("Arial", isThermal ? 12 : (isA5 ? 16 : (isA3 ? 22 : 20)), XFontStyle.Bold);
+            var fontSub = new XFont("Arial", Math.Max(6.5, baseFont - 1.0), XFontStyle.Regular);
+            var fontBold = new XFont("Arial", baseFont, XFontStyle.Bold);
+            var fontBody = new XFont("Arial", baseFont, XFontStyle.Regular);
+            var fontTitle = new XFont("Arial", baseFont + 1.5, XFontStyle.Bold | XFontStyle.Underline);
 
             if (isThermal)
             {
-                DrawThermalPdf(gfx, invoice, settings, isEstimate, margin, width, y, fontTitle, fontBold, fontBody);
+                DrawThermalPdf(gfx, invoice, settings, isEstimate, margin, width, y, fontBold, fontBody);
                 document.Save(outputPath);
                 return;
             }
 
-            // Centered Title above box
-            var title = isEstimate
-                ? (string.IsNullOrWhiteSpace(settings.DocumentTitle) ? "ESTIMATE" : settings.DocumentTitle.ToUpperInvariant())
+            var boxTop = margin;
+            var innerPad = 6.0;
+            var xLeft = margin + innerPad;
+            var innerW = width - (innerPad * 2);
+
+            // 1. CLEAN STRUCTURED TOP HEADER
+            gfx.DrawString(settings.LeftContactName ?? string.Empty, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW * 0.3, 10), XStringFormats.TopLeft);
+            gfx.DrawString(settings.InvocationText ?? string.Empty, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 10), XStringFormats.TopCenter);
+            gfx.DrawString(settings.RightContactName ?? string.Empty, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 10), XStringFormats.TopRight);
+            y += 10;
+
+            gfx.DrawString(settings.LeftContactPhone ?? string.Empty, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW * 0.3, 10), XStringFormats.TopLeft);
+            var docTitle = isEstimate
+                ? (string.IsNullOrWhiteSpace(settings.DocumentTitle) ? "Estimate" : settings.DocumentTitle)
                 : "TAX INVOICE";
-            gfx.DrawString(title, fontTitle, XBrushes.Black, new XRect(margin, y, width, 16), XStringFormats.TopCenter);
-            y += 18;
+            gfx.DrawString(docTitle, fontTitle, XBrushes.Black, new XRect(xLeft, y, innerW, 14), XStringFormats.TopCenter);
+            gfx.DrawString(settings.RightContactPhone ?? string.Empty, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 10), XStringFormats.TopRight);
+            y += 14;
 
-            var boxTop = y;
-            var leftW = width * 0.52;
-            var rightW = width - leftW;
-            var xLeft = margin;
-            var xRight = margin + leftW;
+            gfx.DrawString(settings.BusinessName, fontBusiness, XBrushes.Black, new XRect(xLeft, y, innerW, 24), XStringFormats.TopCenter);
+            y += isA5 ? 19 : 23;
 
-            var (bizStateName, bizStateCode) = IndianStates.SplitStateNameAndCode(settings.BusinessStateCodeAndName);
-            var (posName, posCode) = IndianStates.SplitStateNameAndCode(string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply);
-
-            // LEFT COLUMN: Seller + Consignee/Buyer (GST) or Customer (Non-GST)
-            double leftY = y;
-            double sellerTop = leftY;
-            leftY += 4;
-            gfx.DrawString(settings.BusinessName.ToUpperInvariant(), fontBold, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 12), XStringFormats.TopLeft);
-            leftY += 12;
+            if (!string.IsNullOrWhiteSpace(settings.BusinessTagline))
+            {
+                gfx.DrawString(settings.BusinessTagline, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopCenter);
+                y += 11;
+            }
             if (!string.IsNullOrWhiteSpace(settings.Address))
             {
-                gfx.DrawString(Truncate(settings.Address, 62), fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                leftY += 11;
-            }
-            if (!isEstimate && !string.IsNullOrWhiteSpace(settings.GSTIN))
-            {
-                gfx.DrawString($"GSTIN/UIN : {settings.GSTIN}", fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                leftY += 11;
+                gfx.DrawString(settings.Address, fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopCenter);
+                y += 11;
             }
             if (!isEstimate)
             {
-                gfx.DrawString($"State Name : {bizStateName}, Code : {bizStateCode}", fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                leftY += 11;
+                var pos = string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply;
+                gfx.DrawString($"GSTIN: {settings.GSTIN}   |   Place of Supply: {pos}   |   {(invoice.IsInterState ? "IGST" : "CGST + SGST")}", fontBold, XBrushes.Black, new XRect(xLeft, y, innerW, 12), XStringFormats.TopCenter);
+                y += 12;
             }
-            if (!string.IsNullOrWhiteSpace(settings.Phone))
-            {
-                gfx.DrawString($"Contact : {settings.Phone}", fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                leftY += 11;
-            }
-            leftY += 4;
-            gfx.DrawLine(XPens.Black, xLeft, leftY, xRight, leftY);
+            y += 4;
 
-            if (!isEstimate)
+            // 3-Row Boxed Customer / Vehicle Info Grid
+            var metaH = isA5 ? 15.0 : 17.0;
+            var r1c1 = innerW * 0.58;
+            var r1c2 = innerW - r1c1;
+            DrawCell(gfx, xLeft, y, r1c1, metaH, $"{(isEstimate ? "Bill No." : "Invoice No.")} : {invoice.InvoiceNumber}", fontBold, XBrushes.DarkRed);
+            DrawCell(gfx, xLeft + r1c1, y, r1c2, metaH, $"Date : {invoice.InvoiceDate.ToString(settings.DateFormat)}", fontBold, XBrushes.Black);
+            y += metaH;
+
+            DrawCell(gfx, xLeft, y, r1c1, metaH, $"M/s. : {invoice.CustomerNameSnapshot}", fontBold, XBrushes.Black);
+            DrawCell(gfx, xLeft + r1c1, y, r1c2, metaH, $"Mob. : {(string.IsNullOrWhiteSpace(invoice.CustomerPhoneSnapshot) ? "-" : invoice.CustomerPhoneSnapshot)}", fontBody, XBrushes.Black);
+            y += metaH;
+
+            var r3c1 = innerW * 0.37;
+            var r3c2 = innerW * 0.25;
+            var r3c3 = innerW - r3c1 - r3c2;
+            DrawCell(gfx, xLeft, y, r3c1, metaH, $"Veh. No. : {(string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot)}", fontBody, XBrushes.Black);
+            DrawCell(gfx, xLeft + r3c1, y, r3c2, metaH, $"K. M. : {(string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : invoice.KilometersSnapshot)}", fontBody, XBrushes.Black);
+            DrawCell(gfx, xLeft + r3c1 + r3c2, y, r3c3, metaH, $"Veh. Name : {(string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot)}", fontBody, XBrushes.Black);
+            y += metaH;
+
+            if (!isEstimate || !string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot))
             {
-                leftY = DrawPartyBlockPdf(gfx, "Consignee (Ship to)", invoice, posName, posCode, xLeft, leftY, leftW, fontSmall, fontBold, fontBody, true);
-                gfx.DrawLine(XPens.Black, xLeft, leftY, xRight, leftY);
-                leftY = DrawPartyBlockPdf(gfx, "Buyer (Bill to)", invoice, posName, posCode, xLeft, leftY, leftW, fontSmall, fontBold, fontBody, true);
-            }
-            else
-            {
-                leftY += 4;
-                gfx.DrawString("Customer (M/s.)", fontSmall, XBrushes.DimGray, new XRect(xLeft + 5, leftY, leftW - 10, 10), XStringFormats.TopLeft);
-                leftY += 10;
-                gfx.DrawString(invoice.CustomerNameSnapshot.ToUpperInvariant(), fontBold, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 12), XStringFormats.TopLeft);
-                leftY += 12;
-                if (!string.IsNullOrWhiteSpace(invoice.CustomerPhoneSnapshot))
+                if (!isEstimate)
                 {
-                    gfx.DrawString($"Contact : {invoice.CustomerPhoneSnapshot}", fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                    leftY += 11;
+                    DrawCell(gfx, xLeft, y, r1c1, metaH, $"Address : {(string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot) ? "-" : Truncate(invoice.CustomerAddressSnapshot, 42))}", fontSub, XBrushes.Black);
+                    DrawCell(gfx, xLeft + r1c1, y, r1c2, metaH, $"Customer GSTIN : {(string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot) ? "Unregistered" : invoice.CustomerGstinSnapshot)}", fontSub, XBrushes.Black);
                 }
-                if (!string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot))
+                else
                 {
-                    gfx.DrawString(Truncate(invoice.CustomerAddressSnapshot, 58), fontBody, XBrushes.Black, new XRect(xLeft + 5, leftY, leftW - 10, 11), XStringFormats.TopLeft);
-                    leftY += 11;
+                    DrawCell(gfx, xLeft, y, innerW, metaH, $"Address : {Truncate(invoice.CustomerAddressSnapshot, 72)}", fontSub, XBrushes.Black);
                 }
-                leftY += 6;
+                y += metaH;
             }
+            y += 6;
 
-            // RIGHT COLUMN: Metadata cells
-            double rightY = sellerTop;
-            var metaRowH = isA5 ? 24.0 : 28.0;
-            var halfR = rightW / 2.0;
-
-            if (!isEstimate)
-            {
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Invoice No.", invoice.InvoiceNumber, true, "Dated", invoice.InvoiceDate.ToString("dd-MMM-yy"), true, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Mode/Terms of Payment", invoice.PaymentMode, false, "Motor Vehicle No.", string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot, true, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Vehicle Model", string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot, false, "Odometer (K.M.)", string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : invoice.KilometersSnapshot, false, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Place of Supply", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply, false, "Tax Type", invoice.IsInterState ? "IGST (Inter-State)" : "CGST + SGST", false, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Customer Phone", string.IsNullOrWhiteSpace(invoice.CustomerPhoneSnapshot) ? "-" : invoice.CustomerPhoneSnapshot, false, "Reverse Charge", "No", false, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-            }
-            else
-            {
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Bill No.", invoice.InvoiceNumber, true, "Dated", invoice.InvoiceDate.ToString("dd-MMM-yy"), true, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Motor Vehicle No.", string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot, true, "Odometer (K.M.)", string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : invoice.KilometersSnapshot, false, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-                DrawMetaRowPdf(gfx, xRight, rightY, halfR, metaRowH, "Vehicle Model", string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot, false, "Payment Mode", invoice.PaymentMode, false, fontSmall, fontBold, fontBody);
-                rightY += metaRowH;
-            }
-
-            y = Math.Max(leftY, rightY);
-            gfx.DrawLine(XPens.Black, xRight, sellerTop, xRight, y);
-            gfx.DrawLine(XPens.Black, xLeft, y, xLeft + width, y);
-
-            // ITEMS TABLE
+            // 2. MID SECTION: CRISP TALLY-STYLE ITEMS TABLE
             var rowH = isA5 ? 14.0 : 16.0;
             double cIdx = isA5 ? 20 : 24;
-            double cHsn = isEstimate ? 0 : (isA5 ? 44 : 56);
+            double cHsn = isEstimate ? 0 : (isA5 ? 42 : 54);
             double cQty = isA5 ? 44 : 54;
             double cRate = isA5 ? 46 : 58;
             double cPer = isA5 ? 22 : 26;
             double cAmt = isA5 ? 60 : 76;
-            double cDesc = width - (cIdx + cHsn + cQty + cRate + cPer + cAmt);
+            double cDesc = innerW - (cIdx + cHsn + cQty + cRate + cPer + cAmt);
 
-            // Header row
-            double hdrH = 22.0;
+            var hdrBg = new XSolidBrush(XColor.FromArgb(243, 244, 246));
+            var hdrH = 18.0;
             double cx = xLeft;
-            DrawColHeader(gfx, cx, y, cIdx, hdrH, "Sl No.", fontSmall); cx += cIdx;
-            DrawColHeader(gfx, cx, y, cDesc, hdrH, isEstimate ? "Description of Goods / Services" : "Description of Goods", fontSmall); cx += cDesc;
-            if (!isEstimate) { DrawColHeader(gfx, cx, y, cHsn, hdrH, "HSN/SAC", fontSmall); cx += cHsn; }
-            DrawColHeader(gfx, cx, y, cQty, hdrH, "Quantity", fontSmall); cx += cQty;
-            DrawColHeader(gfx, cx, y, cRate, hdrH, "Rate", fontSmall); cx += cRate;
-            DrawColHeader(gfx, cx, y, cPer, hdrH, "per", fontSmall); cx += cPer;
-            DrawColHeader(gfx, cx, y, cAmt, hdrH, "Amount", fontSmall, isLast: true);
+            DrawHeaderBox(gfx, hdrBg, cx, y, cIdx, hdrH, "Sl No.", fontBold); cx += cIdx;
+            DrawHeaderBox(gfx, hdrBg, cx, y, cDesc, hdrH, isEstimate ? "Particular's / Description" : "Description of Goods / Services", fontBold); cx += cDesc;
+            if (!isEstimate) { DrawHeaderBox(gfx, hdrBg, cx, y, cHsn, hdrH, "HSN/SAC", fontBold); cx += cHsn; }
+            DrawHeaderBox(gfx, hdrBg, cx, y, cQty, hdrH, "Quantity", fontBold); cx += cQty;
+            DrawHeaderBox(gfx, hdrBg, cx, y, cRate, hdrH, "Rate", fontBold); cx += cRate;
+            DrawHeaderBox(gfx, hdrBg, cx, y, cPer, hdrH, "per", fontBold); cx += cPer;
+            DrawHeaderBox(gfx, hdrBg, cx, y, cAmt, hdrH, "Amount", fontBold);
             y += hdrH;
-            gfx.DrawLine(XPens.Black, xLeft, y, xLeft + width, y);
 
-            var tableBodyTop = y;
-            decimal totalQty = 0m;
-            for (var i = 0; i < invoice.Items.Count; i++)
+            var minRows = isA5 ? 7 : 10;
+            var totalRows = Math.Max(minRows, invoice.Items.Count);
+            for (var i = 0; i < totalRows; i++)
             {
-                var item = invoice.Items[i];
-                totalQty += item.Quantity;
-                var taxableLine = isEstimate ? item.LineTotal : Math.Max(0m, item.LineTotal - item.TaxAmount);
-                var unitLabel = string.IsNullOrWhiteSpace(item.Unit) ? "P" : item.Unit;
-
                 cx = xLeft;
-                gfx.DrawString((i + 1).ToString(), fontBody, XBrushes.Black, new XRect(cx, y + 2, cIdx, rowH), XStringFormats.TopCenter); cx += cIdx;
-                gfx.DrawString(Truncate(item.DescriptionSnapshot.ToUpperInvariant(), 42), fontBold, XBrushes.Black, new XRect(cx + 3, y + 2, cDesc - 6, rowH), XStringFormats.TopLeft); cx += cDesc;
-                if (!isEstimate)
+                if (i < invoice.Items.Count)
                 {
-                    gfx.DrawString(string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : Truncate(item.HsnSacSnapshot, 10), fontBody, XBrushes.Black, new XRect(cx, y + 2, cHsn, rowH), XStringFormats.TopCenter);
-                    cx += cHsn;
+                    var item = invoice.Items[i];
+                    var lineAmt = isEstimate ? item.LineTotal : Math.Max(0m, item.LineTotal - item.TaxAmount);
+                    var unitLabel = string.IsNullOrWhiteSpace(item.Unit) ? "P" : item.Unit;
+
+                    DrawBoxText(gfx, cx, y, cIdx, rowH, (i + 1).ToString(), fontBody, XStringFormats.TopCenter); cx += cIdx;
+                    DrawBoxText(gfx, cx, y, cDesc, rowH, Truncate(item.DescriptionSnapshot, 40), fontBold, XStringFormats.TopLeft); cx += cDesc;
+                    if (!isEstimate) { DrawBoxText(gfx, cx, y, cHsn, rowH, string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : item.HsnSacSnapshot, fontBody, XStringFormats.TopCenter); cx += cHsn; }
+                    DrawBoxText(gfx, cx, y, cQty, rowH, $"{item.Quantity:0.##} {unitLabel}", fontBold, XStringFormats.TopRight); cx += cQty;
+                    DrawBoxText(gfx, cx, y, cRate, rowH, $"{item.UnitPrice:N2}", fontBody, XStringFormats.TopRight); cx += cRate;
+                    DrawBoxText(gfx, cx, y, cPer, rowH, unitLabel, fontBody, XStringFormats.TopCenter); cx += cPer;
+                    DrawBoxText(gfx, cx, y, cAmt, rowH, $"{lineAmt:N2}", fontBold, XStringFormats.TopRight);
                 }
-                gfx.DrawString($"{item.Quantity:0.##} {unitLabel}", fontBold, XBrushes.Black, new XRect(cx, y + 2, cQty - 3, rowH), XStringFormats.TopRight); cx += cQty;
-                gfx.DrawString($"{item.UnitPrice:N2}", fontBody, XBrushes.Black, new XRect(cx, y + 2, cRate - 3, rowH), XStringFormats.TopRight); cx += cRate;
-                gfx.DrawString(unitLabel, fontBody, XBrushes.Black, new XRect(cx, y + 2, cPer, rowH), XStringFormats.TopCenter); cx += cPer;
-                gfx.DrawString($"{taxableLine:N2}", fontBold, XBrushes.Black, new XRect(cx, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
+                else
+                {
+                    DrawBoxText(gfx, cx, y, cIdx, rowH, "", fontBody, XStringFormats.TopCenter); cx += cIdx;
+                    DrawBoxText(gfx, cx, y, cDesc, rowH, "", fontBody, XStringFormats.TopLeft); cx += cDesc;
+                    if (!isEstimate) { DrawBoxText(gfx, cx, y, cHsn, rowH, "", fontBody, XStringFormats.TopCenter); cx += cHsn; }
+                    DrawBoxText(gfx, cx, y, cQty, rowH, "", fontBody, XStringFormats.TopRight); cx += cQty;
+                    DrawBoxText(gfx, cx, y, cRate, rowH, "", fontBody, XStringFormats.TopRight); cx += cRate;
+                    DrawBoxText(gfx, cx, y, cPer, rowH, "", fontBody, XStringFormats.TopCenter); cx += cPer;
+                    DrawBoxText(gfx, cx, y, cAmt, rowH, "", fontBody, XStringFormats.TopRight);
+                }
                 y += rowH;
             }
 
-            // Subtotal & Tax/Discount breakdown inside table
-            var amtX = xLeft + cIdx + cDesc + cHsn + cQty + cRate + cPer;
-            var rateX = xLeft + cIdx + cDesc + cHsn + cQty;
-            var descX = xLeft + cIdx;
-            var taxableSubtotal = Math.Max(0m, invoice.Subtotal - invoice.DiscountTotal);
+            // 3. BOTTOM SECTION: DEDICATED SUMMARY BOX (Subtotal, Discount, Paid Service, CGST/SGST/IGST, Grand Total)
+            var cur = string.Equals(settings.CurrencySymbol, "₹") ? "Rs. " : settings.CurrencySymbol;
+            var leftBoxW = innerW * 0.56;
+            var rightBoxW = innerW - leftBoxW;
+            var sumTop = y;
+
+            // Right Totals Box
+            double ry = sumTop + 4;
+            var rx = xLeft + leftBoxW;
+            gfx.DrawString("Subtotal:", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.55, 11), XStringFormats.TopLeft);
+            gfx.DrawString($"{cur}{invoice.Subtotal:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+            ry += 12;
+
+            if (invoice.DiscountTotal > 0)
+            {
+                gfx.DrawString("Less: Discount:", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.55, 11), XStringFormats.TopLeft);
+                gfx.DrawString($"-{cur}{invoice.DiscountTotal:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+                ry += 12;
+            }
+
+            if (invoice.PaidServiceAmount > 0)
+            {
+                gfx.DrawString(isEstimate ? "Paid Service:" : $"Paid Service (SAC {settings.DefaultServiceSacCode}):", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.6, 11), XStringFormats.TopLeft);
+                gfx.DrawString($"{cur}{invoice.PaidServiceAmount:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+                ry += 12;
+            }
 
             if (!isEstimate)
             {
-                gfx.DrawLine(XPens.Black, amtX, y, amtX + cAmt, y);
-                gfx.DrawString($"{taxableSubtotal:N2}", fontBody, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                y += rowH;
-
-                if (invoice.PaidServiceAmount > 0)
-                {
-                    gfx.DrawString("PAID SERVICE CHARGES", fontBold, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{invoice.PaidServiceAmount:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
-                }
-
                 if (invoice.IsInterState)
                 {
-                    var effRate = taxableSubtotal > 0 ? Math.Round((invoice.TaxTotal / taxableSubtotal) * 100m, 1) : settings.DefaultTaxRate;
-                    gfx.DrawString("IGST A/C", fontItalic, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{effRate:0.#} %", fontBody, XBrushes.Black, new XRect(rateX, y + 2, cRate - 3, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{invoice.TaxTotal:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
+                    gfx.DrawString("IGST Total:", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.55, 11), XStringFormats.TopLeft);
+                    gfx.DrawString($"{cur}{invoice.TaxTotal:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+                    ry += 12;
                 }
                 else
                 {
                     var cgst = Math.Round(invoice.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero);
                     var sgst = invoice.TaxTotal - cgst;
-                    var halfRate = taxableSubtotal > 0 ? Math.Round(((invoice.TaxTotal / 2m) / taxableSubtotal) * 100m, 1) : (settings.DefaultTaxRate / 2m);
-
-                    gfx.DrawString("CGST A/C", fontItalic, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{halfRate:0.#} %", fontBody, XBrushes.Black, new XRect(rateX, y + 2, cRate - 3, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{cgst:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
-
-                    gfx.DrawString("SGST A/C", fontItalic, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{halfRate:0.#} %", fontBody, XBrushes.Black, new XRect(rateX, y + 2, cRate - 3, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{sgst:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
-                }
-            }
-            else if (invoice.DiscountTotal > 0 || invoice.PaidServiceAmount > 0)
-            {
-                gfx.DrawLine(XPens.Black, amtX, y, amtX + cAmt, y);
-                gfx.DrawString("SUBTOTAL", fontBody, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                gfx.DrawString($"{invoice.Subtotal:N2}", fontBody, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                y += rowH;
-                if (invoice.DiscountTotal > 0)
-                {
-                    gfx.DrawString("LESS: DISCOUNT", fontBody, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"-{invoice.DiscountTotal:N2}", fontBody, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
-                }
-                if (invoice.PaidServiceAmount > 0)
-                {
-                    gfx.DrawString("PAID SERVICE", fontBold, XBrushes.Black, new XRect(descX, y + 2, cDesc - 4, rowH), XStringFormats.TopRight);
-                    gfx.DrawString($"{invoice.PaidServiceAmount:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 2, cAmt - 3, rowH), XStringFormats.TopRight);
-                    y += rowH;
+                    gfx.DrawString("CGST:", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.55, 11), XStringFormats.TopLeft);
+                    gfx.DrawString($"{cur}{cgst:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+                    ry += 11;
+                    gfx.DrawString("SGST:", fontBody, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.55, 11), XStringFormats.TopLeft);
+                    gfx.DrawString($"{cur}{sgst:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 11), XStringFormats.TopRight);
+                    ry += 12;
                 }
             }
 
-            // Breathing room in table (fill down to reasonable minimum)
-            var minTableBottom = page.Height.Point - margin - 145;
-            if (y < minTableBottom)
-                y = minTableBottom;
+            gfx.DrawLine(XPens.Black, rx + 4, ry, rx + rightBoxW - 4, ry);
+            ry += 3;
+            gfx.DrawString("Grand Total:", fontBold, XBrushes.Black, new XRect(rx + 6, ry, rightBoxW * 0.5, 13), XStringFormats.TopLeft);
+            gfx.DrawString($"{cur}{invoice.GrandTotal:N2}", fontBold, XBrushes.Black, new XRect(rx, ry, rightBoxW - 6, 13), XStringFormats.TopRight);
+            ry += 16;
 
-            // Vertical column dividers across table body
-            double vx = xLeft;
-            vx += cIdx; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y);
-            vx += cDesc; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y);
-            if (!isEstimate) { vx += cHsn; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y); }
-            vx += cQty; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y);
-            vx += cRate; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y);
-            vx += cPer; gfx.DrawLine(XPens.Black, vx, tableBodyTop, vx, y);
-
-            // TOTAL ROW
-            gfx.DrawLine(XPens.Black, xLeft, y, xLeft + width, y);
-            var totH = 18.0;
-            gfx.DrawString("Total", fontBody, XBrushes.Black, new XRect(descX, y + 3, cDesc - 4, totH), XStringFormats.TopRight);
-            gfx.DrawString($"{totalQty:0.00}", fontBold, XBrushes.Black, new XRect(descX + cDesc + cHsn, y + 3, cQty - 3, totH), XStringFormats.TopRight);
-            var cur = string.Equals(settings.CurrencySymbol, "₹") ? "Rs. " : settings.CurrencySymbol;
-            gfx.DrawString($"{cur}{invoice.GrandTotal:N2}", fontBold, XBrushes.Black, new XRect(amtX, y + 3, cAmt - 3, totH), XStringFormats.TopRight);
-
-            // Column lines through Total row
-            vx = xLeft;
-            vx += cIdx; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH);
-            vx += cDesc; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH);
-            if (!isEstimate) { vx += cHsn; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH); }
-            vx += cQty; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH);
-            vx += cRate; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH);
-            vx += cPer; gfx.DrawLine(XPens.Black, vx, y, vx, y + totH);
-
-            y += totH;
-            gfx.DrawLine(XPens.Black, xLeft, y, xLeft + width, y);
-
-            // AMOUNT IN WORDS + E.&O.E
-            y += 4;
-            gfx.DrawString(isEstimate ? "Amount (in words)" : "Amount Chargeable (in words)", fontSmall, XBrushes.DimGray, new XRect(xLeft + 5, y, width - 80, 10), XStringFormats.TopLeft);
-            gfx.DrawString("E. & O.E", fontItalic, XBrushes.Black, new XRect(xLeft, y, width - 5, 10), XStringFormats.TopRight);
-            y += 11;
-            gfx.DrawString($"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontBold, XBrushes.Black, new XRect(xLeft + 5, y, width - 10, 14), XStringFormats.TopLeft);
-            y += 16;
-
+            // Left Amount in Words Box
+            double ly = sumTop + 4;
+            gfx.DrawString(isEstimate ? "Amount (in words):" : "Amount Chargeable (in words):", fontSub, XBrushes.DimGray, new XRect(xLeft + 5, ly, leftBoxW - 10, 10), XStringFormats.TopLeft);
+            ly += 10;
+            gfx.DrawString($"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontBold, XBrushes.Black, new XRect(xLeft + 5, ly, leftBoxW - 10, 22), XStringFormats.TopLeft);
+            ly += 22;
             if (settings.EnablePaymentTracking && invoice.AmountPaid > 0)
             {
-                gfx.DrawString($"Paid ({invoice.PaymentMode}): {cur}{invoice.AmountPaid:N2}   |   Balance Due: {cur}{invoice.BalanceDue:N2}", fontBold, XBrushes.Black, new XRect(xLeft + 5, y, width - 10, 11), XStringFormats.TopLeft);
-                y += 12;
+                gfx.DrawString($"Paid ({invoice.PaymentMode}): {cur}{invoice.AmountPaid:N2}  |  Bal: {cur}{invoice.BalanceDue:N2}", fontSub, XBrushes.Black, new XRect(xLeft + 5, ly, leftBoxW - 10, 10), XStringFormats.TopLeft);
+                ly += 11;
             }
 
-            // DECLARATION & SIGNATORY BOX
-            var footerTop = y;
-            var signX = xLeft + width * 0.56;
-            var declW = (width * 0.56) - 10;
+            var sumBottom = Math.Max(ly + 4, ry);
+            gfx.DrawRectangle(XPens.Black, xLeft, sumTop, leftBoxW, sumBottom - sumTop);
+            gfx.DrawRectangle(XPens.Black, rx, sumTop, rightBoxW, sumBottom - sumTop);
+            y = sumBottom + 6;
 
+            // Terms / Declaration & Signatory
             if (!isEstimate)
             {
-                gfx.DrawString("Declaration", fontDeclTitle, XBrushes.Black, new XRect(xLeft + 5, y + 4, declW, 10), XStringFormats.TopLeft);
-                gfx.DrawString("We declare that this invoice shows the actual price of the goods", fontSmall, XBrushes.Black, new XRect(xLeft + 5, y + 15, declW, 10), XStringFormats.TopLeft);
-                gfx.DrawString("described and that all particulars are true and correct.", fontSmall, XBrushes.Black, new XRect(xLeft + 5, y + 24, declW, 10), XStringFormats.TopLeft);
+                gfx.DrawString("Declaration: We declare that this invoice shows the actual price of the goods/services described and that all particulars are true and correct.", fontSub, XBrushes.Black, new XRect(xLeft, y, innerW * 0.65, 18), XStringFormats.TopLeft);
+                y += 18;
             }
-            else
+            var termLines = (settings.TermsAndConditions ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var line in termLines.Take(4))
             {
-                var termLines = (settings.TermsAndConditions ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                var ty = y + 4;
-                foreach (var line in termLines.Take(4))
-                {
-                    gfx.DrawString(Truncate(line, 62), fontSmall, XBrushes.Black, new XRect(xLeft + 5, ty, declW, 10), XStringFormats.TopLeft);
-                    ty += 9;
-                }
+                gfx.DrawString(line, fontSub, XBrushes.Black, new XRect(xLeft, y, innerW * 0.68, 10), XStringFormats.TopLeft);
+                y += 9;
             }
 
-            var boxBottom = Math.Max(y + 46, page.Height.Point - margin - 20);
-            gfx.DrawRectangle(XPens.Black, signX, footerTop, (xLeft + width) - signX, boxBottom - footerTop);
-            gfx.DrawString($"for {settings.BusinessName.ToUpperInvariant()}", fontBold, XBrushes.Black, new XRect(signX, footerTop + 4, (xLeft + width) - signX - 6, 12), XStringFormats.TopRight);
-            gfx.DrawString("Authorised Signatory", fontSmall, XBrushes.Black, new XRect(signX, boxBottom - 13, (xLeft + width) - signX - 6, 12), XStringFormats.TopRight);
+            gfx.DrawString($"For : {settings.BusinessName}", fontBold, XBrushes.Black, new XRect(xLeft, Math.Max(y - 16, sumBottom + 10), innerW, 13), XStringFormats.TopRight);
+            gfx.DrawString("Authorised Signatory", fontSub, XBrushes.Black, new XRect(xLeft, Math.Max(y - 2, sumBottom + 24), innerW, 11), XStringFormats.TopRight);
 
-            // Outer Frame
-            gfx.DrawRectangle(XPens.Black, xLeft, boxTop, width, boxBottom - boxTop);
-
-            gfx.DrawString(isEstimate ? "This is a Computer Generated Estimate" : "This is a Computer Generated Invoice", fontSmall, XBrushes.Black, new XRect(xLeft, boxBottom + 4, width, 12), XStringFormats.TopCenter);
+            gfx.DrawRectangle(XPens.Black, margin, boxTop, width, (y + 12) - boxTop);
 
             document.Save(outputPath);
         }
 
-        private static double DrawPartyBlockPdf(XGraphics gfx, string heading, Invoice invoice, string posName, string posCode,
-            double x, double y, double w, XFont fontSmall, XFont fontBold, XFont fontBody, bool includeGstin)
+        private static void DrawCell(XGraphics gfx, double x, double y, double w, double h, string text, XFont font, XBrush brush)
         {
-            y += 4;
-            gfx.DrawString(heading, fontSmall, XBrushes.DimGray, new XRect(x + 5, y, w - 10, 10), XStringFormats.TopLeft);
-            y += 10;
-            gfx.DrawString(invoice.CustomerNameSnapshot.ToUpperInvariant(), fontBold, XBrushes.Black, new XRect(x + 5, y, w - 10, 12), XStringFormats.TopLeft);
-            y += 12;
-            if (!string.IsNullOrWhiteSpace(invoice.CustomerAddressSnapshot))
-            {
-                gfx.DrawString(Truncate(invoice.CustomerAddressSnapshot, 58), fontBody, XBrushes.Black, new XRect(x + 5, y, w - 10, 11), XStringFormats.TopLeft);
-                y += 11;
-            }
-            if (includeGstin && !string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot))
-            {
-                gfx.DrawString($"GSTIN/UIN  : {invoice.CustomerGstinSnapshot}", fontBody, XBrushes.Black, new XRect(x + 5, y, w - 10, 11), XStringFormats.TopLeft);
-                y += 11;
-            }
-            gfx.DrawString($"State Name : {posName}, Code : {posCode}", fontBody, XBrushes.Black, new XRect(x + 5, y, w - 10, 11), XStringFormats.TopLeft);
-            y += 13;
-            return y;
+            gfx.DrawRectangle(XPens.Black, x, y, w, h);
+            gfx.DrawString(text ?? string.Empty, font, brush, new XRect(x + 4, y + 3, w - 8, h - 4), XStringFormats.TopLeft);
         }
 
-        private static void DrawMetaRowPdf(XGraphics gfx, double x, double y, double colW, double rowH,
-            string lbl1, string val1, bool bold1, string lbl2, string val2, bool bold2, XFont fontSmall, XFont fontBold, XFont fontBody)
+        private static void DrawHeaderBox(XGraphics gfx, XBrush bg, double x, double y, double w, double h, string text, XFont font)
         {
-            gfx.DrawRectangle(XPens.Black, x, y, colW, rowH);
-            gfx.DrawString(lbl1, fontSmall, XBrushes.DimGray, new XRect(x + 4, y + 2, colW - 8, 10), XStringFormats.TopLeft);
-            gfx.DrawString(Truncate(val1 ?? string.Empty, 28), bold1 ? fontBold : fontBody, XBrushes.Black, new XRect(x + 4, y + 12, colW - 8, 12), XStringFormats.TopLeft);
-
-            gfx.DrawRectangle(XPens.Black, x + colW, y, colW, rowH);
-            gfx.DrawString(lbl2, fontSmall, XBrushes.DimGray, new XRect(x + colW + 4, y + 2, colW - 8, 10), XStringFormats.TopLeft);
-            gfx.DrawString(Truncate(val2 ?? string.Empty, 28), bold2 ? fontBold : fontBody, XBrushes.Black, new XRect(x + colW + 4, y + 12, colW - 8, 12), XStringFormats.TopLeft);
+            gfx.DrawRectangle(XPens.Black, bg, x, y, w, h);
+            gfx.DrawString(text, font, XBrushes.Black, new XRect(x + 2, y + 3, w - 4, h - 4), XStringFormats.TopCenter);
         }
 
-        private static void DrawColHeader(XGraphics gfx, double x, double y, double w, double h, string title, XFont font, bool isLast = false)
+        private static void DrawBoxText(XGraphics gfx, double x, double y, double w, double h, string text, XFont font, XStringFormat fmt)
         {
-            if (!isLast)
-                gfx.DrawLine(XPens.Black, x + w, y, x + w, y + h);
-            gfx.DrawString(title, font, XBrushes.Black, new XRect(x + 2, y + 5, w - 4, h - 6), XStringFormats.TopCenter);
+            gfx.DrawRectangle(XPens.Black, x, y, w, h);
+            gfx.DrawString(text ?? string.Empty, font, XBrushes.Black, new XRect(x + 3, y + 2, w - 6, h - 3), fmt);
         }
 
-        private static void DrawThermalPdf(XGraphics gfx, Invoice invoice, BusinessSettings settings, bool isEstimate, double x, double w, double y, XFont fontTitle, XFont fontBold, XFont fontBody)
+        private static void DrawThermalPdf(XGraphics gfx, Invoice invoice, BusinessSettings settings, bool isEstimate, double x, double w, double y, XFont fontBold, XFont fontBody)
         {
-            gfx.DrawString(settings.BusinessName, fontTitle, XBrushes.Black, new XRect(x, y, w, 14), XStringFormats.TopCenter); y += 14;
+            gfx.DrawString(settings.BusinessName, fontBold, XBrushes.Black, new XRect(x, y, w, 13), XStringFormats.TopCenter); y += 13;
             gfx.DrawString(isEstimate ? "ESTIMATE" : "TAX INVOICE", fontBold, XBrushes.Black, new XRect(x, y, w, 12), XStringFormats.TopCenter); y += 13;
             gfx.DrawString($"{(isEstimate ? "Bill" : "Inv")}: {invoice.InvoiceNumber}  {invoice.InvoiceDate:dd-MM-yy}", fontBody, XBrushes.Black, new XRect(x, y, w, 11), XStringFormats.TopLeft); y += 11;
             gfx.DrawString($"M/s: {invoice.CustomerNameSnapshot}  {invoice.VehicleNumberSnapshot}", fontBody, XBrushes.Black, new XRect(x, y, w, 11), XStringFormats.TopLeft); y += 13;
