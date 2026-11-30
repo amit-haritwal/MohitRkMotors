@@ -83,5 +83,21 @@ namespace MohitRkMotors.Billing.Core.Models
             if (string.IsNullOrWhiteSpace(gstin)) return false;
             return GstinRegex.IsMatch(gstin.Trim().ToUpperInvariant());
         }
+
+        public static (string StateName, string StateCode) SplitStateNameAndCode(string stateCodeAndName)
+        {
+            if (string.IsNullOrWhiteSpace(stateCodeAndName))
+                return ("Rajasthan", "08");
+
+            var trimmed = stateCodeAndName.Trim();
+            var dashIdx = trimmed.IndexOf('-');
+            if (dashIdx > 0 && dashIdx < trimmed.Length - 1)
+            {
+                var code = trimmed.Substring(0, dashIdx).Trim();
+                var name = trimmed.Substring(dashIdx + 1).Trim();
+                return (name, code);
+            }
+            return (trimmed, ExtractStateCode(trimmed));
+        }
     }
 }
