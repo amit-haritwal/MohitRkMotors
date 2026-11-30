@@ -5,6 +5,7 @@
         Width="1220" Height="780"
         MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/app.ico"
         Background="#F3F5F8"
         KeyDown="Window_KeyDown">
     <Grid>
@@ -16,9 +17,14 @@
         <!-- Compact Sidebar -->
         <Border Grid.Column="0" Background="#111827" Padding="12,18">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Top" Margin="4,0,4,22">
-                    <TextBlock x:Name="SidebarBusinessName" Text="R. K. Motors" Foreground="White" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
-                    <TextBlock Text="Offline Billing" Foreground="#9CA3AF" FontSize="11" Margin="0,2,0,0" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,22">
+                    <Border CornerRadius="6" ClipToBounds="True" Width="36" Height="36" Margin="0,0,10,0" Background="#1F2937">
+                        <Image Source="pack://application:,,,/Assets/app.png" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="SidebarBusinessName" Text="R. K. Motors" Foreground="White" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+                        <TextBlock Text="Offline Billing" Foreground="#9CA3AF" FontSize="11" Margin="0,2,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="4,12,4,0">

@@ -16,6 +16,7 @@ OutputBaseFilename=MohitRkMotors-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\MohitRkMotors.Billing.App\Assets\app.ico
 PrivilegesRequired=admin
 ; Minimum OS: Windows 7 Service Pack 1 (6.1.7601)
 MinVersion=6.1sp1

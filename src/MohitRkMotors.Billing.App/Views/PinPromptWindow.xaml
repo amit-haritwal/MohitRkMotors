@@ -4,6 +4,7 @@
         Title="Security Verification"
         Width="390" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/app.ico"
         ResizeMode="NoResize"
         Background="#F3F5F8">
     <Grid Margin="20">
