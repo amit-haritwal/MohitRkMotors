@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 920" width="740" height="920">
+<rect width="740" height="920" fill="#FFFFFF"/>
+<rect x="535" y="6" width="175" height="17" fill="#FFFFFF" stroke="#000000" stroke-width="0.7"/>
+<text x="622.5" y="17.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#000000">GST B2 | Connected Boxes</text>
+<text x="42" y="58" font-family="Arial, sans-serif" font-size="21" font-weight="bold">R. K. MOTORS</text>
+<text x="42" y="73" font-family="Arial, sans-serif" font-size="9">Jaisinghpura Mod, Ajmer Road, Bhankrota, Jaipur</text>
+<text x="42" y="86" font-family="Arial, sans-serif" font-size="9" font-weight="bold">GSTIN: 08BACPP2820A1Z9   |   State: 08-Rajasthan</text>
+<text x="42" y="99" font-family="Arial, sans-serif" font-size="9">Mob: 9983335443, 9672985443</text>
+<text x="698" y="58" text-anchor="end" font-family="Arial, sans-serif" font-size="16" font-weight="bold">TAX INVOICE</text>
+<text x="698" y="75" text-anchor="end" font-family="Arial, sans-serif" font-size="10" font-weight="bold">Invoice No: RKM/26-27/0074</text>
+<text x="698" y="89" text-anchor="end" font-family="Arial, sans-serif" font-size="9">Date: 29-Nov-2026</text>
+<text x="698" y="102" text-anchor="end" font-family="Arial, sans-serif" font-size="8.5">Reverse Charge: No</text>
+<line x1="42" y1="110" x2="698" y2="110" stroke="#000" stroke-width="1"/>
+<rect x="42" y="120" width="656" height="86" fill="none" stroke="#000" stroke-width="0.8"/>
+<line x1="402.8" y1="120" x2="402.8" y2="206" stroke="#000" stroke-width="0.8"/>
+<text x="50" y="134" font-family="Arial, sans-serif" font-size="8" font-weight="bold">BILL TO (CUSTOMER)</text>
+<text x="50" y="149" font-family="Arial, sans-serif" font-size="10" font-weight="bold">GO DIGIT GENERAL INSURANCE CO. LTD</text>
+<text x="50" y="163" font-family="Arial, sans-serif" font-size="8.8">Address: Jaipur, Rajasthan   |   Ph: 9983335443</text>
+<text x="50" y="177" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">GSTIN: 08AACCO4128Q1Z0</text>
+<text x="50" y="191" font-family="Arial, sans-serif" font-size="8.8">Place of Supply: 08-Rajasthan</text>
+<text x="410.8" y="134" font-family="Arial, sans-serif" font-size="8" font-weight="bold">VEHICLE &amp; INVOICE DETAILS</text>
+<text x="410.8" y="149" font-family="Arial, sans-serif" font-size="8.8">Vehicle No:</text>
+<text x="690.0" y="149" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">RJ45CG8178</text>
+<text x="410.8" y="162" font-family="Arial, sans-serif" font-size="8.8">Model:</text>
+<text x="690.0" y="162" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Hyundai Creta</text>
+<text x="410.8" y="175" font-family="Arial, sans-serif" font-size="8.8">Odometer:</text>
+<text x="690.0" y="175" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">48,200 km</text>
+<text x="410.8" y="188" font-family="Arial, sans-serif" font-size="8.8">Payment Mode:</text>
+<text x="690.0" y="188" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Bank / UPI</text>
+<text x="410.8" y="201" font-family="Arial, sans-serif" font-size="8.8">Supply Type:</text>
+<text x="690.0" y="201" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Intra-State (CGST+SGST)</text>
+<rect x="42" y="216" width="656" height="22" fill="#F3F4F6" stroke="#000" stroke-width="0.8"/>
+<text x="56.0" y="231" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">#</text>
+<line x1="70" y1="216" x2="70" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="76" y="231" text-anchor="start" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Description of Goods / Services</text>
+<line x1="328" y1="216" x2="328" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="361.0" y="231" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">HSN/SAC</text>
+<line x1="394" y1="216" x2="394" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="442" y="231" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Qty</text>
+<line x1="448" y1="216" x2="448" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="512" y="231" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Rate</text>
+<line x1="518" y1="216" x2="518" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="558" y="231" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">GST%</text>
+<line x1="564" y1="216" x2="564" y2="238" stroke="#000" stroke-width="0.7"/>
+<text x="692" y="231" text-anchor="end" font-family="Arial, sans-serif" font-size="8.8" font-weight="bold">Taxable Amt</text>
+<text x="56.0" y="254" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">1</text>
+<text x="76" y="254" text-anchor="start" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">GLASS WINDSHIELD</text>
+<text x="361.0" y="254" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">70072190</text>
+<text x="442" y="254" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">1 P</text>
+<text x="512" y="254" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">2,754.23</text>
+<text x="558" y="254" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">18%</text>
+<text x="692" y="254" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">2,754.23</text>
+<text x="56.0" y="277" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">2</text>
+<text x="76" y="277" text-anchor="start" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">SEALENT SET</text>
+<text x="361.0" y="277" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">32149090</text>
+<text x="442" y="277" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">1 P</text>
+<text x="512" y="277" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">690.67</text>
+<text x="558" y="277" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">18%</text>
+<text x="692" y="277" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">690.67</text>
+<text x="56.0" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">3</text>
+<text x="76" y="300" text-anchor="start" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">DENT-PAINT LABOUR</text>
+<text x="361.0" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">998714</text>
+<text x="442" y="300" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">1 Job</text>
+<text x="512" y="300" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">6,600.00</text>
+<text x="558" y="300" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="normal">18%</text>
+<text x="692" y="300" text-anchor="end" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">6,600.00</text>
+<rect x="42" y="238" width="656" height="121" fill="none" stroke="#000" stroke-width="0.8"/>
+<line x1="70" y1="238" x2="70" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<line x1="328" y1="238" x2="328" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<line x1="394" y1="238" x2="394" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<line x1="448" y1="238" x2="448" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<line x1="518" y1="238" x2="518" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<line x1="564" y1="238" x2="564" y2="359" stroke="#6B7280" stroke-width="0.6"/>
+<rect x="42" y="359" width="656" height="98" fill="none" stroke="#000" stroke-width="0.8"/>
+<line x1="409.36" y1="359" x2="409.36" y2="457" stroke="#000" stroke-width="0.8"/>
+<text x="50" y="374" font-family="Arial, sans-serif" font-size="8" font-weight="bold">AMOUNT CHARGEABLE (IN WORDS)</text>
+<text x="50" y="389" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">INR Eleven Thousand Eight Hundred Fifty Two</text>
+<text x="50" y="401" font-family="Arial, sans-serif" font-size="9.2" font-weight="bold">and Ninety Eight paise Only</text>
+<text x="50" y="423" font-family="Arial, sans-serif" font-size="7.8" font-weight="bold">Declaration:</text>
+<text x="50" y="434" font-family="Arial, sans-serif" font-size="7.8">We declare that this invoice shows the actual price</text>
+<text x="50" y="444" font-family="Arial, sans-serif" font-size="7.8">of goods/services and all particulars are true.</text>
+<text x="419.36" y="376" font-family="Arial, sans-serif" font-size="9">Taxable Subtotal:</text>
+<text x="688" y="376" text-anchor="end" font-family="Arial, sans-serif" font-size="9" font-weight="bold">₹ 10,044.90</text>
+<text x="419.36" y="391" font-family="Arial, sans-serif" font-size="9">CGST (9%):</text>
+<text x="688" y="391" text-anchor="end" font-family="Arial, sans-serif" font-size="9" font-weight="bold">₹ 904.04</text>
+<text x="419.36" y="406" font-family="Arial, sans-serif" font-size="9">SGST (9%):</text>
+<text x="688" y="406" text-anchor="end" font-family="Arial, sans-serif" font-size="9" font-weight="bold">₹ 904.04</text>
+<line x1="415.36" y1="425" x2="692" y2="425" stroke="#000" stroke-width="1.1"/>
+<text x="419.36" y="444" font-family="Arial, sans-serif" font-size="11" font-weight="bold">Grand Total:</text>
+<text x="688" y="444" text-anchor="end" font-family="Arial, sans-serif" font-size="12" font-weight="bold">₹ 11,852.98</text>
+<text x="42" y="481" font-family="Arial, sans-serif" font-size="7.8">Terms: Goods once sold will not be taken back. Subject to Jaipur Jurisdiction. E. &amp; O.E.</text>
+<text x="698" y="481" text-anchor="end" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">For : R. K. Motors</text>
+<text x="698" y="505" text-anchor="end" font-family="Arial, sans-serif" font-size="8.5">Authorised Signatory</text>
+<rect x="30" y="28" width="680" height="489" fill="none" stroke="#000" stroke-width="1.2"/>
+</svg>
