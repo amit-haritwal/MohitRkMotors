@@ -37,10 +37,10 @@ namespace MohitRkMotors.Billing.App.Views
             NameBox.Text = string.Empty;
             BarcodeBox.Text = string.Empty;
             QrBox.Text = string.Empty;
-            UnitBox.Text = "Pcs";
-            HsnSacBox.Text = string.Empty;
+            UnitCombo.Text = "Pcs";
+            HsnSacCombo.Text = string.Empty;
             PriceBox.Text = "0.00";
-            TaxBox.Text = _ctx.Settings.DefaultTaxRate.ToString("0.##", CultureInfo.InvariantCulture);
+            TaxCombo.Text = _ctx.Settings.DefaultTaxRate.ToString("0.##", CultureInfo.InvariantCulture);
             StockBox.Text = string.Empty;
             LowStockBox.Text = string.Empty;
             ToggleActiveBtn.Visibility = Visibility.Collapsed;
@@ -65,10 +65,10 @@ namespace MohitRkMotors.Billing.App.Views
             NameBox.Text = selected.Name;
             BarcodeBox.Text = selected.BarcodeValue ?? string.Empty;
             QrBox.Text = selected.QRValue ?? string.Empty;
-            UnitBox.Text = selected.Unit;
-            HsnSacBox.Text = selected.HsnSacCode ?? string.Empty;
+            UnitCombo.Text = selected.Unit;
+            HsnSacCombo.Text = selected.HsnSacCode ?? string.Empty;
             PriceBox.Text = selected.SellingPrice.ToString("0.00", CultureInfo.InvariantCulture);
-            TaxBox.Text = selected.TaxRate.ToString("0.##", CultureInfo.InvariantCulture);
+            TaxCombo.Text = selected.TaxRate.ToString("0.##", CultureInfo.InvariantCulture);
             StockBox.Text = selected.StockQuantity?.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty;
             LowStockBox.Text = selected.LowStockThreshold?.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -83,7 +83,7 @@ namespace MohitRkMotors.Billing.App.Views
                 MessageBox.Show("Enter a valid non-negative selling price.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            if (!decimal.TryParse(TaxBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var tax) || tax < 0m || tax > 100m)
+            if (!decimal.TryParse(TaxCombo.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var tax) || tax < 0m || tax > 100m)
             {
                 MessageBox.Show("Enter a valid tax rate between 0 and 100.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -113,12 +113,17 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                _editingItem.ItemCode = CodeBox.Text?.Trim();
+                var itemCode = CodeBox.Text?.Trim();
+                if (string.IsNullOrWhiteSpace(itemCode))
+                {
+                    itemCode = $"ITM-{DateTime.Now:HHmmss}";
+                }
+                _editingItem.ItemCode = itemCode;
                 _editingItem.Name = NameBox.Text?.Trim();
                 _editingItem.BarcodeValue = BarcodeBox.Text?.Trim();
                 _editingItem.QRValue = QrBox.Text?.Trim();
-                _editingItem.Unit = UnitBox.Text?.Trim();
-                _editingItem.HsnSacCode = HsnSacBox.Text?.Trim() ?? string.Empty;
+                _editingItem.Unit = string.IsNullOrWhiteSpace(UnitCombo.Text) ? "Pcs" : UnitCombo.Text.Trim();
+                _editingItem.HsnSacCode = HsnSacCombo.Text?.Trim() ?? string.Empty;
                 _editingItem.SellingPrice = price;
                 _editingItem.TaxRate = tax;
                 _editingItem.StockQuantity = stock;

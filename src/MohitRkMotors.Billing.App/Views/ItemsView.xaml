@@ -57,7 +57,7 @@
                     <StackPanel>
                         <TextBlock x:Name="EditorTitle" Text="Add New Item" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
 
-                        <TextBlock Text="Item Code / SKU *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                        <TextBlock Text="Item Code / SKU (leave blank to auto-generate)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                         <TextBox x:Name="CodeBox" Margin="0,0,0,10" />
 
                         <TextBlock Text="Item Name *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
@@ -78,12 +78,34 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Unit" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox x:Name="UnitBox" Text="Pcs" />
+                                <TextBlock Text="Unit / UQC" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <ComboBox x:Name="UnitCombo" IsEditable="True" Text="Pcs" ToolTip="Standard GST UQC units (Pcs, NOS, Set, Ltr, Can, Job...)">
+                                    <ComboBoxItem Content="Pcs" />
+                                    <ComboBoxItem Content="NOS" />
+                                    <ComboBoxItem Content="Set" />
+                                    <ComboBoxItem Content="Pair" />
+                                    <ComboBoxItem Content="Ltr" />
+                                    <ComboBoxItem Content="Can" />
+                                    <ComboBoxItem Content="Btl" />
+                                    <ComboBoxItem Content="Job" />
+                                    <ComboBoxItem Content="Serv" />
+                                    <ComboBoxItem Content="Box" />
+                                    <ComboBoxItem Content="Kgs" />
+                                </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="HSN / SAC" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox x:Name="HsnSacBox" ToolTip="e.g. 8708 for parts, 9987 for service" />
+                                <ComboBox x:Name="HsnSacCombo" IsEditable="True" ToolTip="Common Auto HSN/SAC: 8708 Parts, 2710 Oil, 8421 Filters, 8507 Battery, 4011 Tyres, 7007 Glass, 998714 Labour">
+                                    <ComboBoxItem Content="8708" ToolTip="Auto Spare Parts &amp; Accessories" />
+                                    <ComboBoxItem Content="2710" ToolTip="Engine Oil &amp; Lubricants" />
+                                    <ComboBoxItem Content="8421" ToolTip="Oil / Air / Fuel Filters" />
+                                    <ComboBoxItem Content="8507" ToolTip="Batteries" />
+                                    <ComboBoxItem Content="4011" ToolTip="Tyres &amp; Tubes" />
+                                    <ComboBoxItem Content="7007" ToolTip="Windshield &amp; Glass" />
+                                    <ComboBoxItem Content="3214" ToolTip="Sealants &amp; Adhesives" />
+                                    <ComboBoxItem Content="998714" ToolTip="Vehicle Maintenance &amp; Repair Labour (SAC)" />
+                                    <ComboBoxItem Content="9987" ToolTip="General Service Labour (SAC)" />
+                                </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Column="4">
                                 <TextBlock Text="Selling Price *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
@@ -100,8 +122,14 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Tax Rate (%)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox x:Name="TaxBox" Text="18" />
+                                <TextBlock Text="GST Rate (%)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <ComboBox x:Name="TaxCombo" IsEditable="True" Text="18">
+                                    <ComboBoxItem Content="0" />
+                                    <ComboBoxItem Content="5" />
+                                    <ComboBoxItem Content="12" />
+                                    <ComboBoxItem Content="18" />
+                                    <ComboBoxItem Content="28" />
+                                </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Stock Qty" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />

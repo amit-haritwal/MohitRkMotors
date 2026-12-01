@@ -16,6 +16,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public string BarcodeValue { get; set; }
         public string QRValue { get; set; }
         public string Unit { get; set; } = "Pcs";
+        public string HsnSacCode { get; set; } = string.Empty;
         public decimal SellingPrice { get; set; }
         public decimal TaxRate { get; set; }
         public decimal? StockQuantity { get; set; }

@@ -143,7 +143,87 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal TotalCollected { get; set; }
         public decimal TotalOutstanding { get; set; }
         public List<TaxReportRow> TaxBreakdown { get; set; } = new List<TaxReportRow>();
+        public List<HsnSummaryRow> HsnBreakdown { get; set; } = new List<HsnSummaryRow>();
         public List<ItemSalesRow> ItemBreakdown { get; set; } = new List<ItemSalesRow>();
         public List<Invoice> Invoices { get; set; } = new List<Invoice>();
+    }
+
+    public class HsnSummaryRow
+    {
+        public string SupplyScope { get; set; } = "B2C"; // B2B or B2C (Table 12 bifurcation)
+        public string HsnSacCode { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Uqc { get; set; } = "PCS-PIECES";
+        public decimal TaxRate { get; set; }
+        public decimal TotalQuantity { get; set; }
+        public decimal TotalValue { get; set; }
+        public decimal TaxableValue { get; set; }
+        public decimal IgstAmount { get; set; }
+        public decimal CgstAmount { get; set; }
+        public decimal SgstAmount { get; set; }
+    }
+
+    public class CaB2bRow
+    {
+        public string RecipientGstin { get; set; } = string.Empty;
+        public string ReceiverName { get; set; } = string.Empty;
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public DateTime InvoiceDate { get; set; }
+        public decimal InvoiceValue { get; set; }
+        public string PlaceOfSupply { get; set; } = string.Empty;
+        public string ReverseCharge { get; set; } = "N";
+        public string InvoiceType { get; set; } = "Regular B2B";
+        public decimal TaxRate { get; set; }
+        public decimal TaxableValue { get; set; }
+        public decimal IgstAmount { get; set; }
+        public decimal CgstAmount { get; set; }
+        public decimal SgstAmount { get; set; }
+    }
+
+    public class CaB2cOtherRow
+    {
+        public string Type { get; set; } = "OE";
+        public string PlaceOfSupply { get; set; } = string.Empty;
+        public decimal TaxRate { get; set; }
+        public decimal TaxableValue { get; set; }
+        public decimal IgstAmount { get; set; }
+        public decimal CgstAmount { get; set; }
+        public decimal SgstAmount { get; set; }
+        public decimal GrossValue { get; set; }
+    }
+
+    public class CaCreditNoteRow
+    {
+        public string CreditNoteNumber { get; set; } = string.Empty;
+        public DateTime IssueDate { get; set; }
+        public string OriginalInvoiceNumber { get; set; } = string.Empty;
+        public string RecipientGstin { get; set; } = string.Empty;
+        public string CustomerName { get; set; } = string.Empty;
+        public string PlaceOfSupply { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    public class CaGstReportData
+    {
+        public DateTime FromDate { get; set; }
+        public DateTime ToDate { get; set; }
+        public int ActiveGstInvoiceCount { get; set; }
+        public int CancelledGstInvoiceCount { get; set; }
+        public string FirstInvoiceNumber { get; set; } = "-";
+        public string LastInvoiceNumber { get; set; } = "-";
+        public decimal TotalTaxableValue { get; set; }
+        public decimal TotalIgst { get; set; }
+        public decimal TotalCgst { get; set; }
+        public decimal TotalSgst { get; set; }
+        public decimal TotalTax { get; set; }
+        public decimal TotalInvoiceValue { get; set; }
+        public List<Invoice> GstInvoices { get; set; } = new List<Invoice>();
+        public List<CaB2bRow> B2bRows { get; set; } = new List<CaB2bRow>();
+        public List<Invoice> B2cLargeInvoices { get; set; } = new List<Invoice>();
+        public List<CaB2cOtherRow> B2cOtherRows { get; set; } = new List<CaB2cOtherRow>();
+        public List<HsnSummaryRow> HsnSummaryRows { get; set; } = new List<HsnSummaryRow>();
+        public List<TaxReportRow> Gstr3bRateRows { get; set; } = new List<TaxReportRow>();
+        public List<CaCreditNoteRow> CreditNotes { get; set; } = new List<CaCreditNoteRow>();
     }
 }

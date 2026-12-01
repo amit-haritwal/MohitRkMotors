@@ -38,10 +38,55 @@ namespace MohitRkMotors.Billing.App.Views
 
             BillsGrid.ItemsSource = _currentReport.Invoices;
             TaxGrid.ItemsSource = _currentReport.TaxBreakdown;
+            HsnGrid.ItemsSource = _currentReport.HsnBreakdown;
             ItemsSalesGrid.ItemsSource = _currentReport.ItemBreakdown;
         }
 
         private void Generate_Click(object sender, RoutedEventArgs e) => LoadReport();
+
+        private void ExportCaExcel_Click(object sender, RoutedEventArgs e)
+        {
+            var from = FromDatePicker.SelectedDate ?? DateTime.Today.AddMonths(-1);
+            var to = ToDatePicker.SelectedDate ?? DateTime.Today;
+            var caReport = _ctx.ReportService.GenerateCaGstReport(from, to);
+
+            var dlg = new SaveFileDialog
+            {
+                Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+                FileName = $"CA_GSTR1_{caReport.FromDate:yyyyMMdd}-{caReport.ToDate:yyyyMMdd}.xlsx"
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            _ctx.ReportService.ExportCaGstReportToExcel(caReport, dlg.FileName);
+            _shell.SetStatus("Exported CA GSTR-1 & GSTR-3B Excel (GST Invoices Only)");
+            MessageBox.Show(
+                $"CA GSTR-1 / GSTR-3B Excel saved to:\n{dlg.FileName}\n\nActive GST Invoices: {caReport.ActiveGstInvoiceCount} (Kachha/Non-GST bills excluded)",
+                "CA GST Export Complete",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+
+        private void ExportCaPdf_Click(object sender, RoutedEventArgs e)
+        {
+            var from = FromDatePicker.SelectedDate ?? DateTime.Today.AddMonths(-1);
+            var to = ToDatePicker.SelectedDate ?? DateTime.Today;
+            var caReport = _ctx.ReportService.GenerateCaGstReport(from, to);
+
+            var dlg = new SaveFileDialog
+            {
+                Filter = "PDF Document (*.pdf)|*.pdf",
+                FileName = $"CA_GST_Summary_{caReport.FromDate:yyyyMMdd}-{caReport.ToDate:yyyyMMdd}.pdf"
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            _ctx.ReportService.ExportCaGstReportToPdf(caReport, _ctx.Settings, dlg.FileName);
+            _shell.SetStatus("Exported CA GST Summary PDF (GST Invoices Only)");
+            MessageBox.Show(
+                $"CA GST Summary PDF saved to:\n{dlg.FileName}\n\nActive GST Invoices: {caReport.ActiveGstInvoiceCount} (Kachha/Non-GST bills excluded)",
+                "CA GST PDF Complete",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
 
         private void ExportExcel_Click(object sender, RoutedEventArgs e)
         {

@@ -31,6 +31,7 @@ namespace MohitRkMotors.Billing.App.Views
         private decimal _lineTotal;
 
         public long? ItemId { get; set; }
+        public decimal CatalogTaxRate { get; set; }
 
         public string ItemCodeSnapshot
         {
@@ -170,6 +171,15 @@ namespace MohitRkMotors.Billing.App.Views
             TaxColumn.Visibility = vis;
             HsnColumn.Visibility = vis;
             GstCustomerFieldsPanel.Visibility = vis;
+
+            if (isGst)
+            {
+                foreach (var line in _lines)
+                {
+                    if (line.TaxRate <= 0m)
+                        line.TaxRate = line.CatalogTaxRate > 0m ? line.CatalogTaxRate : _ctx.Settings.DefaultTaxRate;
+                }
+            }
         }
 
         // --- Live Autocomplete for Customer Name, Phone, and Vehicle Number ---
@@ -429,16 +439,18 @@ namespace MohitRkMotors.Billing.App.Views
             else
             {
                 var isGst = GetSelectedBillType() == BillType.TaxInvoice;
+                var itemGstRate = item.TaxRate > 0m ? item.TaxRate : _ctx.Settings.DefaultTaxRate;
                 AddLineInternal(new EditableInvoiceLine
                 {
                     ItemId = item.ItemId,
+                    CatalogTaxRate = itemGstRate,
                     ItemCodeSnapshot = item.ItemCode,
                     DescriptionSnapshot = item.Name,
                     HsnSacSnapshot = string.IsNullOrWhiteSpace(item.HsnSacCode) ? _ctx.Settings.DefaultServiceSacCode : item.HsnSacCode,
                     Quantity = 1m,
                     Unit = item.Unit,
                     UnitPrice = item.SellingPrice,
-                    TaxRate = isGst ? (item.TaxRate > 0m ? item.TaxRate : _ctx.Settings.DefaultTaxRate) : 0m
+                    TaxRate = isGst ? itemGstRate : 0m
                 });
             }
 

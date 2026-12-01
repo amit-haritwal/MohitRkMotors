@@ -25,9 +25,10 @@ namespace MohitRkMotors.Billing.Core.Services
         public void ExportCsvTemplate(string filePath)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("ItemCode,Name,BarcodeValue,QRValue,Unit,SellingPrice,TaxRate,StockQuantity");
-            sb.AppendLine("SP-1001,Engine Oil 10W30 1L,8901234567890,,Bottle,450.00,18,25");
-            sb.AppendLine("SP-1002,Air Filter Element,8901234567891,QR-AF-1002,Pcs,220.00,18,15");
+            sb.AppendLine("ItemCode,Name,HsnSacCode,BarcodeValue,QRValue,Unit,SellingPrice,TaxRate,StockQuantity");
+            sb.AppendLine("SP-1001,Engine Oil 10W30 1L,2710,8901234567890,,Can,450.00,18,25");
+            sb.AppendLine("SP-1002,Air Filter Element,8421,8901234567891,QR-AF-1002,Pcs,220.00,18,15");
+            sb.AppendLine("SVC-1001,General Service & Inspection,998714,,,Job,1200.00,18,");
             File.WriteAllText(filePath, sb.ToString(), new UTF8Encoding(true));
         }
 
@@ -39,9 +40,10 @@ namespace MohitRkMotors.Billing.Core.Services
                 {
                     ItemCode = "SP-1001",
                     Name = "Engine Oil 10W30 1L",
+                    HsnSacCode = "2710",
                     BarcodeValue = "8901234567890",
                     QRValue = "",
-                    Unit = "Bottle",
+                    Unit = "Can",
                     SellingPrice = 450.00m,
                     TaxRate = 18m,
                     StockQuantity = (decimal?)25m
@@ -50,12 +52,25 @@ namespace MohitRkMotors.Billing.Core.Services
                 {
                     ItemCode = "SP-1002",
                     Name = "Air Filter Element",
+                    HsnSacCode = "8421",
                     BarcodeValue = "8901234567891",
                     QRValue = "QR-AF-1002",
                     Unit = "Pcs",
                     SellingPrice = 220.00m,
                     TaxRate = 18m,
                     StockQuantity = (decimal?)15m
+                },
+                new
+                {
+                    ItemCode = "SVC-1001",
+                    Name = "General Service & Inspection",
+                    HsnSacCode = "998714",
+                    BarcodeValue = "",
+                    QRValue = "",
+                    Unit = "Job",
+                    SellingPrice = 1200.00m,
+                    TaxRate = 18m,
+                    StockQuantity = (decimal?)null
                 }
             };
 
@@ -107,7 +122,8 @@ namespace MohitRkMotors.Billing.Core.Services
                     Name = GetCell(raw, "Name", "ItemName", "Description"),
                     BarcodeValue = NullIfEmpty(GetCell(raw, "BarcodeValue", "Barcode")),
                     QRValue = NullIfEmpty(GetCell(raw, "QRValue", "QR")),
-                    Unit = string.IsNullOrWhiteSpace(GetCell(raw, "Unit")) ? "Pcs" : GetCell(raw, "Unit")
+                    Unit = string.IsNullOrWhiteSpace(GetCell(raw, "Unit")) ? "Pcs" : GetCell(raw, "Unit"),
+                    HsnSacCode = GetCell(raw, "HsnSacCode", "HSN/SAC", "HSN", "SAC") ?? string.Empty
                 };
 
                 var errors = new List<string>();
@@ -227,6 +243,7 @@ namespace MohitRkMotors.Billing.Core.Services
                                     BarcodeValue = @barcode,
                                     QRValue = @qr,
                                     Unit = @unit,
+                                    HsnSacCode = @hsn,
                                     SellingPrice = @price,
                                     TaxRate = @tax,
                                     StockQuantity = @stock,
@@ -242,8 +259,8 @@ namespace MohitRkMotors.Billing.Core.Services
                         else
                         {
                             using (var cmd = new SQLiteCommand(@"
-                                INSERT INTO Items (ItemCode, Name, BarcodeValue, QRValue, Unit, SellingPrice, TaxRate, StockQuantity, IsActive, CreatedAt, UpdatedAt)
-                                VALUES (@code, @name, @barcode, @qr, @unit, @price, @tax, @stock, 1, @now, @now);", conn, tx))
+                                INSERT INTO Items (ItemCode, Name, BarcodeValue, QRValue, Unit, HsnSacCode, SellingPrice, TaxRate, StockQuantity, IsActive, CreatedAt, UpdatedAt)
+                                VALUES (@code, @name, @barcode, @qr, @unit, @hsn, @price, @tax, @stock, 1, @now, @now);", conn, tx))
                             {
                                 BindImportParams(cmd, row, now);
                                 cmd.ExecuteNonQuery();
@@ -268,6 +285,7 @@ namespace MohitRkMotors.Billing.Core.Services
             cmd.Parameters.AddWithValue("@barcode", (object)row.BarcodeValue ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@qr", (object)row.QRValue ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@unit", string.IsNullOrWhiteSpace(row.Unit) ? "Pcs" : row.Unit.Trim());
+            cmd.Parameters.AddWithValue("@hsn", (row.HsnSacCode ?? string.Empty).Trim());
             cmd.Parameters.AddWithValue("@price", Convert.ToDouble(row.SellingPrice, CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@tax", Convert.ToDouble(row.TaxRate, CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@stock", row.StockQuantity.HasValue ? (object)Convert.ToDouble(row.StockQuantity.Value, CultureInfo.InvariantCulture) : DBNull.Value);

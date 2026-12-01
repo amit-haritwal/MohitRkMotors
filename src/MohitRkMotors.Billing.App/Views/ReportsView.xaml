@@ -25,8 +25,10 @@
                 </WrapPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Export Excel (.xlsx)" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportExcel_Click" />
-                    <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Click="ExportPdf_Click" />
+                    <Button Content="CA GSTR-1 Excel" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="ExportCaExcel_Click" ToolTip="Export CA-ready GSTR-1 &amp; GSTR-3B Excel (GST Invoices ONLY)" />
+                    <Button Content="CA GST PDF" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportCaPdf_Click" ToolTip="Export CA GST Summary PDF (GST Invoices ONLY)" />
+                    <Button Content="All Sales Excel" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportExcel_Click" />
+                    <Button Content="All Sales PDF" Style="{StaticResource SecondaryButton}" Click="ExportPdf_Click" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -103,6 +105,22 @@
                         <DataGridTextColumn Header="SGST" Binding="{Binding SgstAmount, StringFormat=0.00}" Width="1.0*" />
                         <DataGridTextColumn Header="Total Tax" Binding="{Binding TotalTax, StringFormat=0.00}" Width="1.0*" />
                         <DataGridTextColumn Header="Gross Total" Binding="{Binding GrossTotal, StringFormat=0.00}" Width="1.1*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Header="HSN Summary (Table 12 - GST Only)">
+                <DataGrid x:Name="HsnGrid" IsReadOnly="True" Margin="4">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Scope" Binding="{Binding SupplyScope}" Width="0.55*" />
+                        <DataGridTextColumn Header="HSN / SAC" Binding="{Binding HsnSacCode}" Width="0.8*" />
+                        <DataGridTextColumn Header="UQC" Binding="{Binding Uqc}" Width="0.85*" />
+                        <DataGridTextColumn Header="Qty" Binding="{Binding TotalQuantity, StringFormat=0.##}" Width="0.6*" />
+                        <DataGridTextColumn Header="GST %" Binding="{Binding TaxRate, StringFormat=0.##}" Width="0.6*" />
+                        <DataGridTextColumn Header="Taxable Val" Binding="{Binding TaxableValue, StringFormat=0.00}" Width="0.95*" />
+                        <DataGridTextColumn Header="CGST" Binding="{Binding CgstAmount, StringFormat=0.00}" Width="0.8*" />
+                        <DataGridTextColumn Header="SGST" Binding="{Binding SgstAmount, StringFormat=0.00}" Width="0.8*" />
+                        <DataGridTextColumn Header="IGST" Binding="{Binding IgstAmount, StringFormat=0.00}" Width="0.8*" />
+                        <DataGridTextColumn Header="Total Val" Binding="{Binding TotalValue, StringFormat=0.00}" Width="0.95*" />
                     </DataGrid.Columns>
                 </DataGrid>
             </TabItem>

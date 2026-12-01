@@ -345,5 +345,67 @@ namespace MohitRkMotors.Billing.Tests
             _invoiceRepo.UncancelInvoice(saved2.InvoiceId, settings.EnableStockTracking);
             Assert.AreEqual(InvoiceStatus.Final, _invoiceRepo.GetById(saved2.InvoiceId).Status);
         }
+
+        [TestMethod]
+        public void CaGstReport_StrictlyExcludesKachha_AndBuildsB2bB2cAndHsnTable12()
+        {
+            var settings = _settingsRepo.Load();
+
+            // 1. Kachha Bill (Estimate) — MUST NOT appear in CA GST Report
+            var kachha = new Invoice
+            {
+                BillType = BillType.Estimate,
+                CustomerNameSnapshot = "Kachha Customer",
+                VehicleNumberSnapshot = "RJ14K0001"
+            };
+            kachha.Items.Add(new InvoiceItem { DescriptionSnapshot = "Wash", Quantity = 1m, Unit = "Job", UnitPrice = 500m, TaxRate = 0m });
+            InvoiceCalculator.CalculateInvoice(kachha, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(kachha, settings);
+
+            // 2. B2B GST Invoice (Intra-State CGST+SGST)
+            var b2b = new Invoice
+            {
+                BillType = BillType.TaxInvoice,
+                CustomerNameSnapshot = "Go Digit Insurance",
+                CustomerGstinSnapshot = "08AACCO4128Q1Z0",
+                PlaceOfSupply = "08-Rajasthan",
+                IsInterState = false,
+                VehicleNumberSnapshot = "RJ14B2B01"
+            };
+            b2b.Items.Add(new InvoiceItem { DescriptionSnapshot = "Windshield", HsnSacSnapshot = "7007", Unit = "Pcs", Quantity = 1m, UnitPrice = 2000m, TaxRate = 18m });
+            InvoiceCalculator.CalculateInvoice(b2b, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(b2b, settings);
+
+            // 3. B2C Inter-State GST Invoice (IGST)
+            var b2c = new Invoice
+            {
+                BillType = BillType.TaxInvoice,
+                CustomerNameSnapshot = "Delhi Walk-in",
+                PlaceOfSupply = "07-Delhi",
+                IsInterState = true,
+                VehicleNumberSnapshot = "DL01C9999"
+            };
+            b2c.Items.Add(new InvoiceItem { DescriptionSnapshot = "Engine Oil", HsnSacSnapshot = "2710", Unit = "Can", Quantity = 2m, UnitPrice = 500m, TaxRate = 18m });
+            InvoiceCalculator.CalculateInvoice(b2c, settings.TaxMode, settings.DiscountStage, false);
+            _invoiceRepo.CreateInvoice(b2c, settings);
+
+            var ca = _reportService.GenerateCaGstReport(DateTime.Today.AddDays(-1), DateTime.Today);
+            Assert.AreEqual(2, ca.ActiveGstInvoiceCount); // Kachha excluded!
+            Assert.AreEqual(3000m, ca.TotalTaxableValue);
+            Assert.AreEqual(180m, ca.TotalCgst);
+            Assert.AreEqual(180m, ca.TotalSgst);
+            Assert.AreEqual(180m, ca.TotalIgst);
+            Assert.AreEqual(1, ca.B2bRows.Count);
+            Assert.AreEqual(1, ca.B2cOtherRows.Count);
+            Assert.AreEqual(2, ca.HsnSummaryRows.Count);
+            Assert.AreEqual("PCS-PIECES", ca.HsnSummaryRows.First(h => h.HsnSacCode == "7007").Uqc);
+
+            var xlsxPath = Path.Combine(_paths.DefaultBackupDirectory, "CA_GSTR1_Test.xlsx");
+            var pdfPath = Path.Combine(_paths.DefaultBackupDirectory, "CA_GSTR1_Test.pdf");
+            _reportService.ExportCaGstReportToExcel(ca, xlsxPath);
+            _reportService.ExportCaGstReportToPdf(ca, settings, pdfPath);
+            Assert.IsTrue(File.Exists(xlsxPath));
+            Assert.IsTrue(File.Exists(pdfPath));
+        }
     }
 }
