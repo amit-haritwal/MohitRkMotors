@@ -28,10 +28,18 @@
                     <TextBlock Text="Printer:" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,6,2" />
                     <ComboBox x:Name="PrinterSelectorCombo" Width="210" Margin="0,2,10,2" />
                     <TextBlock Text="Paper:" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="0,2,6,2" />
-                    <ComboBox x:Name="PaperSizeSelectorCombo" Width="125" Margin="0,2,10,2" SelectionChanged="PaperSizeSelectorCombo_SelectionChanged">
-                        <ComboBoxItem Content="A3" Tag="A3" />
-                        <ComboBoxItem Content="A4" Tag="A4" />
-                        <ComboBoxItem Content="A5" Tag="A5" />
+                    <ComboBox x:Name="PaperSizeSelectorCombo" Width="135" Margin="0,2,10,2" SelectionChanged="PaperSizeSelectorCombo_SelectionChanged">
+                        <ComboBoxItem Content="A3 (297x420mm)" Tag="A3" />
+                        <ComboBoxItem Content="A4 (210x297mm)" Tag="A4" />
+                        <ComboBoxItem Content="A4 Landscape" Tag="A4Landscape" />
+                        <ComboBoxItem Content="A5 (148x210mm)" Tag="A5" />
+                        <ComboBoxItem Content="A5 Landscape" Tag="A5Landscape" />
+                        <ComboBoxItem Content="Letter" Tag="Letter" />
+                        <ComboBoxItem Content="Legal" Tag="Legal" />
+                        <ComboBoxItem Content="Half Letter" Tag="HalfLetter" />
+                        <ComboBoxItem Content="Executive" Tag="Executive" />
+                        <ComboBoxItem Content="B4" Tag="B4" />
+                        <ComboBoxItem Content="B5" Tag="B5" />
                         <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />
                         <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
                     </ComboBox>

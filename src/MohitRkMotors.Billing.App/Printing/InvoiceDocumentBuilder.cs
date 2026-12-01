@@ -22,8 +22,24 @@ namespace MohitRkMotors.Billing.App.Printing
             {
                 case PaperSizeOption.A3:
                     return new Size(297 * mm, 420 * mm);
+                case PaperSizeOption.A4Landscape:
+                    return new Size(297 * mm, 210 * mm);
                 case PaperSizeOption.A5:
                     return new Size(148 * mm, 210 * mm);
+                case PaperSizeOption.A5Landscape:
+                    return new Size(210 * mm, 148 * mm);
+                case PaperSizeOption.Letter:
+                    return new Size(215.9 * mm, 279.4 * mm);
+                case PaperSizeOption.Legal:
+                    return new Size(215.9 * mm, 355.6 * mm);
+                case PaperSizeOption.HalfLetter:
+                    return new Size(139.7 * mm, 215.9 * mm);
+                case PaperSizeOption.B4:
+                    return new Size(250 * mm, 353 * mm);
+                case PaperSizeOption.B5:
+                    return new Size(176 * mm, 250 * mm);
+                case PaperSizeOption.Executive:
+                    return new Size(184.15 * mm, 266.7 * mm);
                 case PaperSizeOption.Thermal80mm:
                     return new Size(80 * mm, 297 * mm);
                 case PaperSizeOption.Thermal58mm:
@@ -31,6 +47,13 @@ namespace MohitRkMotors.Billing.App.Printing
                 default:
                     return new Size(210 * mm, 297 * mm);
             }
+        }
+
+        private static bool IsCompactPaper(PaperSizeOption size)
+        {
+            return size == PaperSizeOption.A5 || size == PaperSizeOption.HalfLetter ||
+                   size == PaperSizeOption.A5Landscape || size == PaperSizeOption.A4Landscape ||
+                   size == PaperSizeOption.B5;
         }
 
         public static FixedDocument BuildFixedDocument(Invoice invoice, BusinessSettings settings)
@@ -42,7 +65,7 @@ namespace MohitRkMotors.Billing.App.Printing
             var doc = new FixedDocument();
             doc.DocumentPaginator.PageSize = pageSize;
 
-            var margin = isThermal ? 12.0 : (settings.PaperSize == PaperSizeOption.A5 ? 18.0 : 28.0);
+            var margin = isThermal ? 12.0 : (IsCompactPaper(settings.PaperSize) ? 14.0 : 22.0);
             var contentWidth = pageSize.Width - (margin * 2);
 
             var fixedPage = new FixedPage
@@ -110,9 +133,10 @@ namespace MohitRkMotors.Billing.App.Printing
         // =====================================================================
         private static UIElement BuildReal1GstLayout(Invoice invoice, BusinessSettings settings)
         {
-            var isA5 = settings.PaperSize == PaperSizeOption.A5;
-            var isA3 = settings.PaperSize == PaperSizeOption.A3;
-            var fontSize = isA5 ? 7.8 : (isA3 ? 11.0 : 9.0);
+            var isA5 = IsCompactPaper(settings.PaperSize);
+            var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
+            var denseMode = invoice.Items.Count > 12;
+            var fontSize = isA5 ? (denseMode ? 7.0 : 7.6) : (isA3 ? 10.5 : (denseMode ? 8.1 : 8.8));
             var cur = settings.CurrencySymbol;
 
             var root = new StackPanel();
@@ -229,19 +253,23 @@ namespace MohitRkMotors.Billing.App.Printing
                 var unit = string.IsNullOrWhiteSpace(item.Unit) ? "P" : item.Unit;
                 tbl.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-                AddDataCell(tbl, rowIdx, 0, (i + 1).ToString(), fontSize, TextAlignment.Center, false, false);
-                AddDataCell(tbl, rowIdx, 1, item.DescriptionSnapshot.ToUpperInvariant(), fontSize, TextAlignment.Left, true, false);
-                AddDataCell(tbl, rowIdx, 2, string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : item.HsnSacSnapshot, fontSize, TextAlignment.Center, false, false);
-                AddDataCell(tbl, rowIdx, 3, $"{item.Quantity:0.##} {unit}", fontSize, TextAlignment.Right, false, false);
-                AddDataCell(tbl, rowIdx, 4, $"{item.UnitPrice:N2}", fontSize, TextAlignment.Right, false, false);
-                AddDataCell(tbl, rowIdx, 5, $"{taxable:N2}", fontSize, TextAlignment.Right, false, false);
-                AddDataCell(tbl, rowIdx, 6, $"{item.TaxRate:0.#}%", fontSize, TextAlignment.Right, false, false);
-                AddDataCell(tbl, rowIdx, 7, $"{item.LineTotal:N2}", fontSize, TextAlignment.Right, true, true);
+                var vPad = denseMode ? 1.2 : 2.2;
+                AddDataCell(tbl, rowIdx, 0, (i + 1).ToString(), fontSize, TextAlignment.Center, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 1, item.DescriptionSnapshot.ToUpperInvariant(), fontSize, TextAlignment.Left, true, false, vPad);
+                AddDataCell(tbl, rowIdx, 2, string.IsNullOrWhiteSpace(item.HsnSacSnapshot) ? "-" : item.HsnSacSnapshot, fontSize, TextAlignment.Center, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 3, $"{item.Quantity:0.##} {unit}", fontSize, TextAlignment.Right, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 4, $"{item.UnitPrice:N2}", fontSize, TextAlignment.Right, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 5, $"{taxable:N2}", fontSize, TextAlignment.Right, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 6, $"{item.TaxRate:0.#}%", fontSize, TextAlignment.Right, false, false, vPad);
+                AddDataCell(tbl, rowIdx, 7, $"{item.LineTotal:N2}", fontSize, TextAlignment.Right, true, true, vPad);
             }
 
-            // Clean breathing space row (vertical lines only, NO horizontal clutter!)
+            // Reserve clean vertical space for up to 25 items on 1 page without overflowing
             var spacerIdx = invoice.Items.Count + 1;
-            tbl.RowDefinitions.Add(new RowDefinition { Height = new GridLength(isA5 ? 48 : 84) });
+            var remainingSlots = Math.Max(1, 25 - invoice.Items.Count);
+            var perSlotHeight = isA5 ? 11.0 : (isA3 ? 22.0 : 18.0);
+            var spacerHeight = Math.Max(10.0, remainingSlots * perSlotHeight);
+            tbl.RowDefinitions.Add(new RowDefinition { Height = new GridLength(spacerHeight) });
             for (var c = 0; c < 8; c++)
             {
                 var spCell = new Border
@@ -325,9 +353,10 @@ namespace MohitRkMotors.Billing.App.Printing
         // =====================================================================
         private static UIElement BuildReal3NonGstLayout(Invoice invoice, BusinessSettings settings)
         {
-            var isA5 = settings.PaperSize == PaperSizeOption.A5;
-            var isA3 = settings.PaperSize == PaperSizeOption.A3;
-            var fontSize = isA5 ? 8.0 : (isA3 ? 11.2 : 9.2);
+            var isA5 = IsCompactPaper(settings.PaperSize);
+            var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
+            var denseMode = invoice.Items.Count > 12;
+            var fontSize = isA5 ? (denseMode ? 7.2 : 7.8) : (isA3 ? 10.8 : (denseMode ? 8.3 : 9.0));
             var cur = settings.CurrencySymbol;
 
             var outer = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1.1) };
@@ -388,12 +417,15 @@ namespace MohitRkMotors.Billing.App.Printing
             var ah = new TextBlock { Text = "Amount", FontSize = fontSize - 0.4, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 4, 8, 4) }; Grid.SetColumn(ah, 3); secHdr.Children.Add(ah);
             stack.Children.Add(new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.8), Child = secHdr });
 
-            // Clean Borderless Items List
-            var itemsPanel = new StackPanel { Margin = new Thickness(8, 6, 8, isA5 ? 36 : 56) };
+            // Clean Borderless Items List (supports up to 25 items on 1 page)
+            var remainingSlots = Math.Max(1, 25 - invoice.Items.Count);
+            var bottomPad = Math.Max(8.0, remainingSlots * (isA5 ? 10.0 : (isA3 ? 20.0 : 16.0)));
+            var itemsPanel = new StackPanel { Margin = new Thickness(8, 4, 8, bottomPad) };
+            var rowMargin = denseMode ? 1.2 : 2.2;
             for (var i = 0; i < invoice.Items.Count; i++)
             {
                 var item = invoice.Items[i];
-                var row = new Grid { Margin = new Thickness(0, 2.5, 0, 2.5) };
+                var row = new Grid { Margin = new Thickness(0, rowMargin, 0, rowMargin) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
@@ -485,13 +517,13 @@ namespace MohitRkMotors.Billing.App.Printing
             grid.Children.Add(b);
         }
 
-        private static void AddDataCell(Grid grid, int row, int col, string text, double fontSize, TextAlignment align, bool bold, bool isLast)
+        private static void AddDataCell(Grid grid, int row, int col, string text, double fontSize, TextAlignment align, bool bold, bool isLast, double vPad = 2.0)
         {
             var b = new Border
             {
                 BorderBrush = Brushes.Black,
                 BorderThickness = new Thickness(0, 0, isLast ? 0 : 0.6, 0),
-                Padding = new Thickness(3, 2.5, 3, 2.5),
+                Padding = new Thickness(3, vPad, 3, vPad),
                 Child = new TextBlock { Text = text ?? string.Empty, FontSize = fontSize - 0.3, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, TextAlignment = align, TextWrapping = TextWrapping.Wrap }
             };
             Grid.SetRow(b, row);

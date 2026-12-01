@@ -27,15 +27,18 @@ namespace MohitRkMotors.Billing.App.Printing
 
             var gfx = XGraphics.FromPdfPage(page);
             var isThermal = settings.PaperSize == PaperSizeOption.Thermal80mm || settings.PaperSize == PaperSizeOption.Thermal58mm;
-            var isA5 = settings.PaperSize == PaperSizeOption.A5;
-            var isA3 = settings.PaperSize == PaperSizeOption.A3;
+            var isA5 = settings.PaperSize == PaperSizeOption.A5 || settings.PaperSize == PaperSizeOption.HalfLetter ||
+                       settings.PaperSize == PaperSizeOption.A5Landscape || settings.PaperSize == PaperSizeOption.A4Landscape ||
+                       settings.PaperSize == PaperSizeOption.B5;
+            var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
             var isEstimate = invoice.BillType == BillType.Estimate;
+            var denseMode = invoice.Items.Count > 12;
 
-            var margin = isThermal ? 10.0 : (isA5 ? 18.0 : 28.0);
+            var margin = isThermal ? 10.0 : (isA5 ? 14.0 : 22.0);
             var width = page.Width.Point - (margin * 2);
             double y = margin;
 
-            var baseFont = isThermal ? 7.0 : (isA5 ? 7.6 : (isA3 ? 10.5 : 8.6));
+            var baseFont = isThermal ? 7.0 : (isA5 ? (denseMode ? 6.6 : 7.4) : (isA3 ? 10.2 : (denseMode ? 7.8 : 8.5)));
             var fontBusiness = new XFont("Arial", isThermal ? 12 : (isA5 ? 13 : (isA3 ? 18 : 16)), XFontStyle.Bold);
             var fontSub = new XFont("Arial", Math.Max(6.5, baseFont - 1.0), XFontStyle.Regular);
             var fontBold = new XFont("Arial", baseFont, XFontStyle.Bold);
@@ -150,7 +153,7 @@ namespace MohitRkMotors.Billing.App.Printing
             y += hdrH;
             var bodyTop = y;
 
-            var rowH = isA5 ? 14.0 : 16.0;
+            var rowH = isA5 ? (invoice.Items.Count > 12 ? 12.0 : 14.0) : (invoice.Items.Count > 12 ? 14.0 : 16.0);
             for (var i = 0; i < invoice.Items.Count; i++)
             {
                 var item = invoice.Items[i];
@@ -169,7 +172,7 @@ namespace MohitRkMotors.Billing.App.Printing
                 y += rowH;
             }
 
-            y = Math.Max(y + 42, page.Height.Point - margin - 175);
+            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 145 : 170));
             gfx.DrawRectangle(XPens.Black, x0, bodyTop, width, y - bodyTop);
             cx = x0;
             for (var i = 0; i < cols.Length - 1; i++)
@@ -279,18 +282,19 @@ namespace MohitRkMotors.Billing.App.Printing
             gfx.DrawString("Amount", fontBold, XBrushes.Black, new XRect(x0 + cDesc + cQty + cRate, y + 3, cAmt - 6, 13), XStringFormats.TopRight);
             y += 22;
 
+            var itemRowH = isA5 ? (invoice.Items.Count > 12 ? 12.0 : 14.0) : (invoice.Items.Count > 12 ? 14.0 : 16.0);
             for (var i = 0; i < invoice.Items.Count; i++)
             {
                 var item = invoice.Items[i];
                 var unit = string.IsNullOrWhiteSpace(item.Unit) ? "Pcs" : item.Unit;
-                gfx.DrawString($"{i + 1}.  {Truncate(item.DescriptionSnapshot.ToUpperInvariant(), 42)}", fontBold, XBrushes.Black, new XRect(x0 + 8, y, cDesc - 12, 14), XStringFormats.TopLeft);
-                gfx.DrawString($"{item.Quantity:0.##} {unit}", fontBody, XBrushes.Black, new XRect(x0 + cDesc, y, cQty - 4, 14), XStringFormats.TopRight);
-                gfx.DrawString($"{item.UnitPrice:N2}", fontBody, XBrushes.Black, new XRect(x0 + cDesc + cQty, y, cRate - 4, 14), XStringFormats.TopRight);
-                gfx.DrawString($"{item.LineTotal:N2}", fontBold, XBrushes.Black, new XRect(x0 + cDesc + cQty + cRate, y, cAmt - 6, 14), XStringFormats.TopRight);
-                y += 16;
+                gfx.DrawString($"{i + 1}.  {Truncate(item.DescriptionSnapshot.ToUpperInvariant(), 42)}", fontBold, XBrushes.Black, new XRect(x0 + 8, y, cDesc - 12, itemRowH), XStringFormats.TopLeft);
+                gfx.DrawString($"{item.Quantity:0.##} {unit}", fontBody, XBrushes.Black, new XRect(x0 + cDesc, y, cQty - 4, itemRowH), XStringFormats.TopRight);
+                gfx.DrawString($"{item.UnitPrice:N2}", fontBody, XBrushes.Black, new XRect(x0 + cDesc + cQty, y, cRate - 4, itemRowH), XStringFormats.TopRight);
+                gfx.DrawString($"{item.LineTotal:N2}", fontBold, XBrushes.Black, new XRect(x0 + cDesc + cQty + cRate, y, cAmt - 6, itemRowH), XStringFormats.TopRight);
+                y += itemRowH;
             }
 
-            y = Math.Max(y + 36, page.Height.Point - margin - 165);
+            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 140 : 165));
             gfx.DrawLine(XPens.Black, x0, y, xr, y);
 
             // Bottom Connected Summary
@@ -359,8 +363,35 @@ namespace MohitRkMotors.Billing.App.Printing
                 case PaperSizeOption.A3:
                     page.Size = PdfSharp.PageSize.A3;
                     break;
+                case PaperSizeOption.A4Landscape:
+                    page.Size = PdfSharp.PageSize.A4;
+                    page.Orientation = PdfSharp.PageOrientation.Landscape;
+                    break;
                 case PaperSizeOption.A5:
                     page.Size = PdfSharp.PageSize.A5;
+                    break;
+                case PaperSizeOption.A5Landscape:
+                    page.Size = PdfSharp.PageSize.A5;
+                    page.Orientation = PdfSharp.PageOrientation.Landscape;
+                    break;
+                case PaperSizeOption.Letter:
+                    page.Size = PdfSharp.PageSize.Letter;
+                    break;
+                case PaperSizeOption.Legal:
+                    page.Size = PdfSharp.PageSize.Legal;
+                    break;
+                case PaperSizeOption.HalfLetter:
+                    page.Width = XUnit.FromMillimeter(139.7);
+                    page.Height = XUnit.FromMillimeter(215.9);
+                    break;
+                case PaperSizeOption.B4:
+                    page.Size = PdfSharp.PageSize.B4;
+                    break;
+                case PaperSizeOption.B5:
+                    page.Size = PdfSharp.PageSize.B5;
+                    break;
+                case PaperSizeOption.Executive:
+                    page.Size = PdfSharp.PageSize.Executive;
                     break;
                 case PaperSizeOption.Thermal80mm:
                     page.Width = XUnit.FromMillimeter(80);
