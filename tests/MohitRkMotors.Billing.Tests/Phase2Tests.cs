@@ -356,6 +356,7 @@ namespace MohitRkMotors.Billing.Tests
             var kachha = new Invoice
             {
                 BillType = BillType.Estimate,
+                InvoiceDate = DateTime.Now,
                 CustomerNameSnapshot = "Kachha Customer",
                 VehicleNumberSnapshot = "RJ14K0001"
             };
@@ -367,6 +368,7 @@ namespace MohitRkMotors.Billing.Tests
             var b2b = new Invoice
             {
                 BillType = BillType.TaxInvoice,
+                InvoiceDate = DateTime.Now,
                 CustomerNameSnapshot = "Go Digit Insurance",
                 CustomerGstinSnapshot = "08AACCO4128Q1Z0",
                 PlaceOfSupply = "08-Rajasthan",
@@ -381,6 +383,7 @@ namespace MohitRkMotors.Billing.Tests
             var b2c = new Invoice
             {
                 BillType = BillType.TaxInvoice,
+                InvoiceDate = DateTime.Now,
                 CustomerNameSnapshot = "Delhi Walk-in",
                 PlaceOfSupply = "07-Delhi",
                 IsInterState = true,

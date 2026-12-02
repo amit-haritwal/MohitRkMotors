@@ -61,6 +61,8 @@ namespace MohitRkMotors.Billing.Core.Data
                 throw new InvalidOperationException("Cannot save an invoice without at least one line item.");
             if (string.IsNullOrWhiteSpace(invoice.CustomerNameSnapshot))
                 throw new InvalidOperationException("Customer name is required.");
+            if (invoice.InvoiceDate == default(DateTime))
+                invoice.InvoiceDate = DateTime.Now;
 
             var nowUtc = DateTime.UtcNow.ToString("o");
             var normPhone = NormalizationHelper.NormalizePhone(invoice.CustomerPhoneSnapshot);
