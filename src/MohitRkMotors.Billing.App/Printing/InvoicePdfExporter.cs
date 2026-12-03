@@ -23,7 +23,7 @@ namespace MohitRkMotors.Billing.App.Printing
             document.Info.Author = settings.BusinessName;
 
             var page = document.AddPage();
-            ConfigurePageSize(page, settings.PaperSize);
+            ConfigurePageSize(page, settings.PaperSize, settings.PaperOrientation);
 
             var gfx = XGraphics.FromPdfPage(page);
             var isThermal = settings.PaperSize == PaperSizeOption.Thermal80mm || settings.PaperSize == PaperSizeOption.Thermal58mm;
@@ -356,7 +356,7 @@ namespace MohitRkMotors.Billing.App.Printing
             gfx.DrawString($"Total: {cur}{invoice.GrandTotal:N2}", fontBold, XBrushes.Black, new XRect(x, y, w, 13), XStringFormats.TopLeft);
         }
 
-        private static void ConfigurePageSize(PdfPage page, PaperSizeOption size)
+        private static void ConfigurePageSize(PdfPage page, PaperSizeOption size, PageOrientationOption orientation)
         {
             switch (size)
             {
@@ -365,14 +365,14 @@ namespace MohitRkMotors.Billing.App.Printing
                     break;
                 case PaperSizeOption.A4Landscape:
                     page.Size = PdfSharp.PageSize.A4;
-                    page.Orientation = PdfSharp.PageOrientation.Landscape;
+                    orientation = PageOrientationOption.Landscape;
                     break;
                 case PaperSizeOption.A5:
                     page.Size = PdfSharp.PageSize.A5;
                     break;
                 case PaperSizeOption.A5Landscape:
                     page.Size = PdfSharp.PageSize.A5;
-                    page.Orientation = PdfSharp.PageOrientation.Landscape;
+                    orientation = PageOrientationOption.Landscape;
                     break;
                 case PaperSizeOption.Letter:
                     page.Size = PdfSharp.PageSize.Letter;
@@ -396,14 +396,19 @@ namespace MohitRkMotors.Billing.App.Printing
                 case PaperSizeOption.Thermal80mm:
                     page.Width = XUnit.FromMillimeter(80);
                     page.Height = XUnit.FromMillimeter(297);
-                    break;
+                    return;
                 case PaperSizeOption.Thermal58mm:
                     page.Width = XUnit.FromMillimeter(58);
                     page.Height = XUnit.FromMillimeter(297);
-                    break;
+                    return;
                 default:
                     page.Size = PdfSharp.PageSize.A4;
                     break;
+            }
+
+            if (orientation == PageOrientationOption.Landscape)
+            {
+                page.Orientation = PdfSharp.PageOrientation.Landscape;
             }
         }
 

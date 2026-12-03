@@ -67,7 +67,7 @@
                         <TextBlock FontSize="11.5" Foreground="#374151" VerticalAlignment="Center">
                             <Run Text="© 2026 All Rights Reserved  |  Developed by " />
                             <Hyperlink NavigateUri="https://amitharitwal.vercel.app" RequestNavigate="PortfolioLink_RequestNavigate" Foreground="#1D4ED8">
-                                <Run Text="Manasia Private Limited" />
+                                <Run Text="Manshy Private Limited" />
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>

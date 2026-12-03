@@ -45,6 +45,12 @@ namespace MohitRkMotors.Billing.Core.Models
         Executive = 12
     }
 
+    public enum PageOrientationOption
+    {
+        Portrait = 0,
+        Landscape = 1
+    }
+
     public enum InvoiceSearchType
     {
         Universal = 0,
@@ -210,6 +216,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal DefaultTaxRate { get; set; } = 18m;
         public bool RoundGrandTotalToNearestRupee { get; set; } = false;
         public PaperSizeOption PaperSize { get; set; } = PaperSizeOption.A5;
+        public PageOrientationOption PaperOrientation { get; set; } = PageOrientationOption.Portrait;
         public string DefaultPrinter { get; set; } = string.Empty;
         public string BackupFolder { get; set; } = string.Empty;
         public string PermanentPdfFolder { get; set; } = string.Empty;

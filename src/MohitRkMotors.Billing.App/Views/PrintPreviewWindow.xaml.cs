@@ -23,10 +23,9 @@ namespace MohitRkMotors.Billing.App.Views
             InitializeComponent();
             BillTitleText.Text = $"{(_invoice.BillType == BillType.Estimate ? "Kachha / Estimate" : "GST Tax Invoice")} #{_invoice.InvoiceNumber} — {_invoice.CustomerNameSnapshot}";
             LoadPrinters();
-            SelectPaperSize(_ctx.Settings.PaperSize);
+            SelectPaperAndOrientation(_ctx.Settings.PaperSize, _ctx.Settings.PaperOrientation);
             _isUiReady = true;
             RenderPreview();
-            Loaded += (s, e) => PreviewViewer.FitToWidth();
         }
 
         private void LoadPrinters()
@@ -55,8 +54,24 @@ namespace MohitRkMotors.Billing.App.Views
                 PrinterCombo.SelectedIndex = 0;
         }
 
-        private void SelectPaperSize(PaperSizeOption size)
+        private void SelectPaperAndOrientation(PaperSizeOption size, PageOrientationOption orientation)
         {
+            if (size == PaperSizeOption.A4Landscape)
+            {
+                size = PaperSizeOption.A4;
+                orientation = PageOrientationOption.Landscape;
+            }
+            else if (size == PaperSizeOption.A5Landscape)
+            {
+                size = PaperSizeOption.A5;
+                orientation = PageOrientationOption.Landscape;
+            }
+
+            if (orientation == PageOrientationOption.Landscape)
+                LandscapeRadio.IsChecked = true;
+            else
+                PortraitRadio.IsChecked = true;
+
             var tag = size.ToString();
             foreach (ComboBoxItem item in PaperSizeCombo.Items)
             {
@@ -66,7 +81,7 @@ namespace MohitRkMotors.Billing.App.Views
                     return;
                 }
             }
-            PaperSizeCombo.SelectedIndex = 1;
+            PaperSizeCombo.SelectedIndex = 1; // A4 fallback
         }
 
         private PaperSizeOption GetSelectedPaperSize()
@@ -75,11 +90,18 @@ namespace MohitRkMotors.Billing.App.Views
             return Enum.TryParse<PaperSizeOption>(tag, out var parsed) ? parsed : _ctx.Settings.PaperSize;
         }
 
+        private PageOrientationOption GetSelectedOrientation()
+        {
+            return LandscapeRadio?.IsChecked == true
+                ? PageOrientationOption.Landscape
+                : PageOrientationOption.Portrait;
+        }
+
         private BusinessSettings BuildEffectiveSettings()
         {
             var s = _ctx.Settings;
             var selectedPaper = GetSelectedPaperSize();
-            if (selectedPaper == s.PaperSize) return s;
+            var selectedOrient = GetSelectedOrientation();
 
             return new BusinessSettings
             {
@@ -102,6 +124,7 @@ namespace MohitRkMotors.Billing.App.Views
                 CurrencySymbol = s.CurrencySymbol,
                 DateFormat = s.DateFormat,
                 PaperSize = selectedPaper,
+                PaperOrientation = selectedOrient,
                 DefaultPrinter = s.DefaultPrinter,
                 EnablePaymentTracking = s.EnablePaymentTracking,
                 TermsAndConditions = s.TermsAndConditions
@@ -110,11 +133,26 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void RenderPreview()
         {
-            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, BuildEffectiveSettings());
-            PreviewViewer.FitToWidth();
+            var effective = BuildEffectiveSettings();
+            var isThermal = effective.PaperSize == PaperSizeOption.Thermal80mm || effective.PaperSize == PaperSizeOption.Thermal58mm;
+            PortraitRadio.IsEnabled = !isThermal;
+            LandscapeRadio.IsEnabled = !isThermal;
+
+            PageHostControl.Content = InvoiceDocumentBuilder.BuildPreviewPageElement(_invoice, effective, out _);
+
+            var (wMm, hMm) = InvoiceDocumentBuilder.GetPageDimensionsMm(effective.PaperSize, effective.PaperOrientation);
+            var orientLabel = isThermal ? "Receipt Roll" : effective.PaperOrientation.ToString();
+            PreviewDimensionBadge.Text = $"Page 1 of 1   |   {wMm:0} x {hMm:0} mm ({orientLabel})";
+            PageSummaryText.Text = $"Size: {wMm:0} x {hMm:0} mm\nOrientation: {orientLabel}\nDocument fits cleanly on 1 page.";
         }
 
         private void PaperSizeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            RenderPreview();
+        }
+
+        private void Orientation_Changed(object sender, RoutedEventArgs e)
         {
             if (!_isUiReady) return;
             RenderPreview();
@@ -132,11 +170,9 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 var selectedPrinter = PrinterCombo.SelectedItem?.ToString();
                 var effective = BuildEffectiveSettings();
-                for (var i = 0; i < copies; i++)
-                {
-                    InvoiceDocumentBuilder.PrintInvoice(_invoice, effective, showDialog: false, overridePrinterName: selectedPrinter);
-                }
-                _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed {copies} copy/copies ({GetSelectedPaperSize()}) to {selectedPrinter ?? "Default"}");
+                InvoiceDocumentBuilder.PrintInvoice(_invoice, effective, showDialog: false, overridePrinterName: selectedPrinter, copies: copies);
+                _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber,
+                    $"Printed {copies} copy/copies ({effective.PaperSize}, {effective.PaperOrientation}) to {selectedPrinter ?? "Default"}");
                 DialogResult = true;
                 Close();
             }

@@ -82,6 +82,17 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.DefaultTaxRate = GetDecimal(dict, nameof(settings.DefaultTaxRate), settings.DefaultTaxRate);
             settings.RoundGrandTotalToNearestRupee = GetBool(dict, nameof(settings.RoundGrandTotalToNearestRupee), settings.RoundGrandTotalToNearestRupee);
             settings.PaperSize = (PaperSizeOption)GetInt(dict, nameof(settings.PaperSize), (int)settings.PaperSize);
+            settings.PaperOrientation = (PageOrientationOption)GetInt(dict, nameof(settings.PaperOrientation), (int)settings.PaperOrientation);
+            if (settings.PaperSize == PaperSizeOption.A4Landscape)
+            {
+                settings.PaperSize = PaperSizeOption.A4;
+                settings.PaperOrientation = PageOrientationOption.Landscape;
+            }
+            else if (settings.PaperSize == PaperSizeOption.A5Landscape)
+            {
+                settings.PaperSize = PaperSizeOption.A5;
+                settings.PaperOrientation = PageOrientationOption.Landscape;
+            }
             settings.DefaultPrinter = GetString(dict, nameof(settings.DefaultPrinter), settings.DefaultPrinter);
             settings.BackupFolder = GetString(dict, nameof(settings.BackupFolder), _paths.DefaultBackupDirectory);
             settings.PermanentPdfFolder = GetString(dict, nameof(settings.PermanentPdfFolder), _paths.DefaultPdfDirectory);
@@ -142,6 +153,7 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.DefaultTaxRate)] = settings.DefaultTaxRate.ToString(CultureInfo.InvariantCulture),
                 [nameof(settings.RoundGrandTotalToNearestRupee)] = settings.RoundGrandTotalToNearestRupee.ToString(),
                 [nameof(settings.PaperSize)] = ((int)settings.PaperSize).ToString(CultureInfo.InvariantCulture),
+                [nameof(settings.PaperOrientation)] = ((int)settings.PaperOrientation).ToString(CultureInfo.InvariantCulture),
                 [nameof(settings.DefaultPrinter)] = settings.DefaultPrinter ?? string.Empty,
                 [nameof(settings.BackupFolder)] = string.IsNullOrWhiteSpace(settings.BackupFolder) ? _paths.DefaultBackupDirectory : settings.BackupFolder,
                 [nameof(settings.PermanentPdfFolder)] = string.IsNullOrWhiteSpace(settings.PermanentPdfFolder) ? _paths.DefaultPdfDirectory : settings.PermanentPdfFolder,

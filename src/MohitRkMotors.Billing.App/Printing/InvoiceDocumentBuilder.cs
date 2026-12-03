@@ -15,38 +15,73 @@ namespace MohitRkMotors.Billing.App.Printing
 {
     public static class InvoiceDocumentBuilder
     {
-        public static Size GetPageSizeDip(PaperSizeOption option)
+        public static Size GetPageSizeDip(PaperSizeOption option, PageOrientationOption orientation = PageOrientationOption.Portrait)
         {
             const double mm = 96.0 / 25.4;
+            if (option == PaperSizeOption.A4Landscape)
+            {
+                option = PaperSizeOption.A4;
+                orientation = PageOrientationOption.Landscape;
+            }
+            else if (option == PaperSizeOption.A5Landscape)
+            {
+                option = PaperSizeOption.A5;
+                orientation = PageOrientationOption.Landscape;
+            }
+
+            Size size;
             switch (option)
             {
                 case PaperSizeOption.A3:
-                    return new Size(297 * mm, 420 * mm);
-                case PaperSizeOption.A4Landscape:
-                    return new Size(297 * mm, 210 * mm);
+                    size = new Size(297 * mm, 420 * mm);
+                    break;
                 case PaperSizeOption.A5:
-                    return new Size(148 * mm, 210 * mm);
-                case PaperSizeOption.A5Landscape:
-                    return new Size(210 * mm, 148 * mm);
+                    size = new Size(148 * mm, 210 * mm);
+                    break;
                 case PaperSizeOption.Letter:
-                    return new Size(215.9 * mm, 279.4 * mm);
+                    size = new Size(215.9 * mm, 279.4 * mm);
+                    break;
                 case PaperSizeOption.Legal:
-                    return new Size(215.9 * mm, 355.6 * mm);
+                    size = new Size(215.9 * mm, 355.6 * mm);
+                    break;
                 case PaperSizeOption.HalfLetter:
-                    return new Size(139.7 * mm, 215.9 * mm);
+                    size = new Size(139.7 * mm, 215.9 * mm);
+                    break;
                 case PaperSizeOption.B4:
-                    return new Size(250 * mm, 353 * mm);
+                    size = new Size(250 * mm, 353 * mm);
+                    break;
                 case PaperSizeOption.B5:
-                    return new Size(176 * mm, 250 * mm);
+                    size = new Size(176 * mm, 250 * mm);
+                    break;
                 case PaperSizeOption.Executive:
-                    return new Size(184.15 * mm, 266.7 * mm);
+                    size = new Size(184.15 * mm, 266.7 * mm);
+                    break;
                 case PaperSizeOption.Thermal80mm:
                     return new Size(80 * mm, 297 * mm);
                 case PaperSizeOption.Thermal58mm:
                     return new Size(58 * mm, 297 * mm);
                 default:
-                    return new Size(210 * mm, 297 * mm);
+                    size = new Size(210 * mm, 297 * mm);
+                    break;
             }
+
+            return orientation == PageOrientationOption.Landscape
+                ? new Size(Math.Max(size.Width, size.Height), Math.Min(size.Width, size.Height))
+                : new Size(Math.Min(size.Width, size.Height), Math.Max(size.Width, size.Height));
+        }
+
+        public static (double widthMm, double heightMm) GetPageDimensionsMm(PaperSizeOption option, PageOrientationOption orientation)
+        {
+            var dip = GetPageSizeDip(option, orientation);
+            const double mm = 25.4 / 96.0;
+            return (Math.Round(dip.Width * mm), Math.Round(dip.Height * mm));
+        }
+
+        private static bool IsLandscapeEffective(BusinessSettings settings)
+        {
+            return settings.PaperOrientation == PageOrientationOption.Landscape ||
+                   settings.PaperSize == PaperSizeOption.A4Landscape ||
+                   settings.PaperSize == PaperSizeOption.A5Landscape;
         }
 
         private static bool IsCompactPaper(PaperSizeOption size)
@@ -56,17 +91,66 @@ namespace MohitRkMotors.Billing.App.Printing
                    size == PaperSizeOption.B5;
         }
 
-        public static FixedDocument BuildFixedDocument(Invoice invoice, BusinessSettings settings)
+        public static UIElement BuildPreviewPageElement(Invoice invoice, BusinessSettings settings, out Size pageSizeDip)
         {
-            var pageSize = GetPageSizeDip(settings.PaperSize);
+            pageSizeDip = GetPageSizeDip(settings.PaperSize, settings.PaperOrientation);
             var isThermal = settings.PaperSize == PaperSizeOption.Thermal80mm || settings.PaperSize == PaperSizeOption.Thermal58mm;
             var isEstimate = invoice.BillType == BillType.Estimate;
 
+            var margin = isThermal ? 10.0 : (IsCompactPaper(settings.PaperSize) || IsLandscapeEffective(settings) ? 14.0 : 22.0);
+            var contentWidth = Math.Max(100.0, pageSizeDip.Width - (margin * 2));
+            var contentHeight = Math.Max(100.0, pageSizeDip.Height - (margin * 2));
+
+            var rootContainer = new StackPanel
+            {
+                Width = contentWidth,
+                Background = Brushes.White
+            };
+
+            if (isThermal)
+                rootContainer.Children.Add(BuildThermalReceipt(invoice, settings, isEstimate));
+            else if (!isEstimate)
+                rootContainer.Children.Add(BuildReal1GstLayout(invoice, settings, contentHeight));
+            else
+                rootContainer.Children.Add(BuildReal3NonGstLayout(invoice, settings, contentHeight));
+
+            rootContainer.Measure(new Size(contentWidth, double.PositiveInfinity));
+
+            UIElement fittedContent = rootContainer;
+            if (rootContainer.DesiredSize.Height > contentHeight)
+            {
+                fittedContent = new Viewbox
+                {
+                    Width = contentWidth,
+                    Height = contentHeight,
+                    Stretch = Stretch.Uniform,
+                    StretchDirection = StretchDirection.DownOnly,
+                    Child = rootContainer
+                };
+            }
+
+            var pageHost = new Grid
+            {
+                Width = pageSizeDip.Width,
+                Height = pageSizeDip.Height,
+                Background = Brushes.White
+            };
+            var padded = new Border
+            {
+                Padding = new Thickness(margin),
+                Background = Brushes.White,
+                Child = fittedContent
+            };
+            pageHost.Children.Add(padded);
+            return pageHost;
+        }
+
+        public static FixedDocument BuildFixedDocument(Invoice invoice, BusinessSettings settings)
+        {
+            var pageContentElement = BuildPreviewPageElement(invoice, settings, out var pageSize);
+
             var doc = new FixedDocument();
             doc.DocumentPaginator.PageSize = pageSize;
-
-            var margin = isThermal ? 12.0 : (IsCompactPaper(settings.PaperSize) ? 14.0 : 22.0);
-            var contentWidth = pageSize.Width - (margin * 2);
 
             var fixedPage = new FixedPage
             {
@@ -74,21 +158,7 @@ namespace MohitRkMotors.Billing.App.Printing
                 Height = pageSize.Height,
                 Background = Brushes.White
             };
-
-            var rootContainer = new StackPanel
-            {
-                Width = contentWidth,
-                Margin = new Thickness(margin)
-            };
-
-            if (isThermal)
-                rootContainer.Children.Add(BuildThermalReceipt(invoice, settings, isEstimate));
-            else if (!isEstimate)
-                rootContainer.Children.Add(BuildReal1GstLayout(invoice, settings));
-            else
-                rootContainer.Children.Add(BuildReal3NonGstLayout(invoice, settings));
-
-            fixedPage.Children.Add(rootContainer);
+            fixedPage.Children.Add(pageContentElement);
             fixedPage.Measure(pageSize);
             fixedPage.Arrange(new Rect(new Point(0, 0), pageSize));
             fixedPage.UpdateLayout();
@@ -99,7 +169,28 @@ namespace MohitRkMotors.Billing.App.Printing
             return doc;
         }
 
-        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = false, string overridePrinterName = null)
+        private static PageMediaSize MapToPageMediaSize(PaperSizeOption option)
+        {
+            switch (option)
+            {
+                case PaperSizeOption.A3: return new PageMediaSize(PageMediaSizeName.ISOA3);
+                case PaperSizeOption.A4:
+                case PaperSizeOption.A4Landscape: return new PageMediaSize(PageMediaSizeName.ISOA4);
+                case PaperSizeOption.A5:
+                case PaperSizeOption.A5Landscape: return new PageMediaSize(PageMediaSizeName.ISOA5);
+                case PaperSizeOption.Letter: return new PageMediaSize(PageMediaSizeName.NorthAmericaLetter);
+                case PaperSizeOption.Legal: return new PageMediaSize(PageMediaSizeName.NorthAmericaLegal);
+                case PaperSizeOption.HalfLetter: return new PageMediaSize(PageMediaSizeName.NorthAmericaStatement);
+                case PaperSizeOption.B4: return new PageMediaSize(PageMediaSizeName.JISB4);
+                case PaperSizeOption.B5: return new PageMediaSize(PageMediaSizeName.JISB5);
+                case PaperSizeOption.Executive: return new PageMediaSize(PageMediaSizeName.NorthAmericaExecutive);
+                case PaperSizeOption.Thermal80mm: return new PageMediaSize(80 * 96.0 / 25.4, 297 * 96.0 / 25.4);
+                case PaperSizeOption.Thermal58mm: return new PageMediaSize(58 * 96.0 / 25.4, 297 * 96.0 / 25.4);
+                default: return new PageMediaSize(PageMediaSizeName.ISOA4);
+            }
+        }
+
+        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = false, string overridePrinterName = null, int copies = 1)
         {
             var doc = BuildFixedDocument(invoice, settings);
             var dialog = new PrintDialog();
@@ -121,6 +212,26 @@ namespace MohitRkMotors.Billing.App.Printing
                 catch { }
             }
 
+            try
+            {
+                var ticket = dialog.PrintTicket ?? new PrintTicket();
+                ticket.PageOrientation = IsLandscapeEffective(settings)
+                    ? PageOrientation.Landscape
+                    : PageOrientation.Portrait;
+                ticket.PageMediaSize = MapToPageMediaSize(settings.PaperSize);
+                ticket.CopyCount = Math.Max(1, copies);
+                if (dialog.PrintQueue != null)
+                {
+                    var validated = dialog.PrintQueue.MergeAndValidatePrintTicket(ticket);
+                    dialog.PrintTicket = validated.ValidatedPrintTicket ?? ticket;
+                }
+                else
+                {
+                    dialog.PrintTicket = ticket;
+                }
+            }
+            catch { }
+
             if (showDialog && dialog.ShowDialog() != true)
                 return false;
 
@@ -131,12 +242,13 @@ namespace MohitRkMotors.Billing.App.Printing
         // =====================================================================
         // REAL_1: Vyapar / myBillBook Standard Pure B&W (GST Tax Invoice)
         // =====================================================================
-        private static UIElement BuildReal1GstLayout(Invoice invoice, BusinessSettings settings)
+        private static UIElement BuildReal1GstLayout(Invoice invoice, BusinessSettings settings, double availableHeight)
         {
             var isA5 = IsCompactPaper(settings.PaperSize);
             var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
             var denseMode = invoice.Items.Count > 12;
-            var fontSize = isA5 ? (denseMode ? 7.0 : 7.6) : (isA3 ? 10.5 : (denseMode ? 8.1 : 8.8));
+            const double pt = 96.0 / 72.0; // Match PDF typographic points to WPF DIPs
+            var fontSize = (isA5 ? (denseMode ? 6.8 : 7.6) : (isA3 ? 10.5 : (denseMode ? 8.2 : 8.8))) * pt;
             var cur = settings.CurrencySymbol;
 
             var root = new StackPanel();
@@ -226,14 +338,14 @@ namespace MohitRkMotors.Billing.App.Printing
 
             // Row 3: Items Table (# | Item Name | HSN/SAC | Qty | Price/Unit | Taxable | GST% | Amount)
             var tbl = new Grid();
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 20 : 24) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 20 : 26) * pt) });
             tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 46 : 58) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 40 : 50) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 50 : 62) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 54 : 68) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 36 : 44) });
-            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isA5 ? 60 : 76) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 46 : 58) * pt) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 44 : 56) * pt) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 54 : 68) * pt) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 58 : 72) * pt) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 38 : 48) * pt) });
+            tbl.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((isA5 ? 64 : 80) * pt) });
 
             tbl.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             AddHdrCell(tbl, 0, 0, "#", fontSize, false);
@@ -264,11 +376,13 @@ namespace MohitRkMotors.Billing.App.Printing
                 AddDataCell(tbl, rowIdx, 7, $"{item.LineTotal:N2}", fontSize, TextAlignment.Right, true, true, vPad);
             }
 
-            // Reserve clean vertical space for up to 25 items on 1 page without overflowing
+            // Reserve clean vertical space proportionally so short/landscape pages never overflow
             var spacerIdx = invoice.Items.Count + 1;
-            var remainingSlots = Math.Max(1, 25 - invoice.Items.Count);
-            var perSlotHeight = isA5 ? 11.0 : (isA3 ? 22.0 : 18.0);
-            var spacerHeight = Math.Max(10.0, remainingSlots * perSlotHeight);
+            var remainingSlots = Math.Max(0, 25 - invoice.Items.Count);
+            var isLandscape = IsLandscapeEffective(settings);
+            var perSlotHeight = isLandscape ? 4.5 : (isA5 ? 8.5 : (isA3 ? 19.0 : 14.0));
+            var maxSpacer = Math.Max(8.0, availableHeight * (isLandscape ? 0.16 : 0.36));
+            var spacerHeight = Math.Min(maxSpacer, Math.Max(6.0, remainingSlots * perSlotHeight));
             tbl.RowDefinitions.Add(new RowDefinition { Height = new GridLength(spacerHeight) });
             for (var c = 0; c < 8; c++)
             {
@@ -351,12 +465,13 @@ namespace MohitRkMotors.Billing.App.Printing
         // =====================================================================
         // REAL_3: Busy / Marg Auto Garage Pure B&W (Non-GST / Kachha Bill)
         // =====================================================================
-        private static UIElement BuildReal3NonGstLayout(Invoice invoice, BusinessSettings settings)
+        private static UIElement BuildReal3NonGstLayout(Invoice invoice, BusinessSettings settings, double availableHeight)
         {
             var isA5 = IsCompactPaper(settings.PaperSize);
             var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
             var denseMode = invoice.Items.Count > 12;
-            var fontSize = isA5 ? (denseMode ? 7.2 : 7.8) : (isA3 ? 10.8 : (denseMode ? 8.3 : 9.0));
+            const double pt = 96.0 / 72.0; // Match PDF typographic points to WPF DIPs
+            var fontSize = (isA5 ? (denseMode ? 7.0 : 7.8) : (isA3 ? 10.8 : (denseMode ? 8.4 : 9.0))) * pt;
             var cur = settings.CurrencySymbol;
 
             var outer = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1.1) };
@@ -406,20 +521,26 @@ namespace MohitRkMotors.Billing.App.Printing
             stack.Children.Add(r2);
 
             // Section Header Bar: SPARE PARTS / ITEMS
+            var colQtyW = (isA5 ? 56 : 72) * pt;
+            var colRateW = (isA5 ? 62 : 78) * pt;
+            var colAmtW = (isA5 ? 74 : 92) * pt;
             var secHdr = new Grid { Background = new SolidColorBrush(Color.FromRgb(243, 244, 246)) };
             secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
-            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(84) });
+            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colQtyW) });
+            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colRateW) });
+            secHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colAmtW) });
             secHdr.Children.Add(new TextBlock { Text = "SPARE PARTS / ITEMS", FontSize = fontSize - 0.4, FontWeight = FontWeights.Bold, Margin = new Thickness(8, 4, 4, 4) });
             var qh = new TextBlock { Text = "Qty", FontSize = fontSize - 0.4, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 4, 6, 4) }; Grid.SetColumn(qh, 1); secHdr.Children.Add(qh);
             var rh = new TextBlock { Text = "Rate", FontSize = fontSize - 0.4, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 4, 6, 4) }; Grid.SetColumn(rh, 2); secHdr.Children.Add(rh);
             var ah = new TextBlock { Text = "Amount", FontSize = fontSize - 0.4, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 4, 8, 4) }; Grid.SetColumn(ah, 3); secHdr.Children.Add(ah);
             stack.Children.Add(new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.8), Child = secHdr });
 
-            // Clean Borderless Items List (supports up to 25 items on 1 page)
-            var remainingSlots = Math.Max(1, 25 - invoice.Items.Count);
-            var bottomPad = Math.Max(8.0, remainingSlots * (isA5 ? 10.0 : (isA3 ? 20.0 : 16.0)));
+            // Clean Borderless Items List (fits cleanly on 1 page in both Portrait & Landscape)
+            var remainingSlots = Math.Max(0, 25 - invoice.Items.Count);
+            var isLandscape = IsLandscapeEffective(settings);
+            var perSlotHeight = isLandscape ? 4.5 : (isA5 ? 8.0 : (isA3 ? 18.0 : 13.0));
+            var maxPad = Math.Max(8.0, availableHeight * (isLandscape ? 0.16 : 0.36));
+            var bottomPad = Math.Min(maxPad, Math.Max(6.0, remainingSlots * perSlotHeight));
             var itemsPanel = new StackPanel { Margin = new Thickness(8, 4, 8, bottomPad) };
             var rowMargin = denseMode ? 1.2 : 2.2;
             for (var i = 0; i < invoice.Items.Count; i++)
@@ -427,9 +548,9 @@ namespace MohitRkMotors.Billing.App.Printing
                 var item = invoice.Items[i];
                 var row = new Grid { Margin = new Thickness(0, rowMargin, 0, rowMargin) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(84) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colQtyW) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colRateW) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(colAmtW) });
 
                 var unit = string.IsNullOrWhiteSpace(item.Unit) ? "Pcs" : item.Unit;
                 row.Children.Add(new TextBlock { Text = $"{i + 1}.  {item.DescriptionSnapshot.ToUpperInvariant()}", FontSize = fontSize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
@@ -533,24 +654,25 @@ namespace MohitRkMotors.Billing.App.Printing
 
         private static UIElement BuildThermalReceipt(Invoice invoice, BusinessSettings settings, bool isEstimate)
         {
+            const double pt = 96.0 / 72.0;
             var stack = new StackPanel();
-            stack.Children.Add(new TextBlock { Text = settings.BusinessName, FontSize = 13, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            stack.Children.Add(new TextBlock { Text = isEstimate ? "ESTIMATE" : "TAX INVOICE", FontSize = 9.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            stack.Children.Add(new TextBlock { Text = settings.BusinessName, FontSize = 13 * pt, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            stack.Children.Add(new TextBlock { Text = isEstimate ? "ESTIMATE" : "TAX INVOICE", FontSize = 9.5 * pt, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
             if (!isEstimate && !string.IsNullOrWhiteSpace(settings.GSTIN))
-                stack.Children.Add(new TextBlock { Text = $"GSTIN: {settings.GSTIN}", FontSize = 7.5, HorizontalAlignment = HorizontalAlignment.Center });
-            stack.Children.Add(new TextBlock { Text = $"{(isEstimate ? "Bill" : "Inv")}: {invoice.InvoiceNumber}  {invoice.InvoiceDate:dd-MM-yy}", FontSize = 8, Margin = new Thickness(0, 4, 0, 0) });
-            stack.Children.Add(new TextBlock { Text = $"M/s: {invoice.CustomerNameSnapshot}  {invoice.VehicleNumberSnapshot}", FontSize = 8, Margin = new Thickness(0, 0, 0, 4) });
+                stack.Children.Add(new TextBlock { Text = $"GSTIN: {settings.GSTIN}", FontSize = 7.5 * pt, HorizontalAlignment = HorizontalAlignment.Center });
+            stack.Children.Add(new TextBlock { Text = $"{(isEstimate ? "Bill" : "Inv")}: {invoice.InvoiceNumber}  {invoice.InvoiceDate:dd-MM-yy}", FontSize = 8 * pt, Margin = new Thickness(0, 4, 0, 0) });
+            stack.Children.Add(new TextBlock { Text = $"M/s: {invoice.CustomerNameSnapshot}  {invoice.VehicleNumberSnapshot}", FontSize = 8 * pt, Margin = new Thickness(0, 0, 0, 4) });
 
             foreach (var item in invoice.Items)
             {
-                stack.Children.Add(new TextBlock { Text = $"{item.DescriptionSnapshot} x{item.Quantity:0.##} = {settings.CurrencySymbol}{item.LineTotal:N2}", FontSize = 7.8, TextWrapping = TextWrapping.Wrap });
+                stack.Children.Add(new TextBlock { Text = $"{item.DescriptionSnapshot} x{item.Quantity:0.##} = {settings.CurrencySymbol}{item.LineTotal:N2}", FontSize = 7.8 * pt, TextWrapping = TextWrapping.Wrap });
             }
 
             if (invoice.PaidServiceAmount > 0)
-                stack.Children.Add(new TextBlock { Text = $"Paid Service: {settings.CurrencySymbol}{invoice.PaidServiceAmount:N2}", FontSize = 8 });
+                stack.Children.Add(new TextBlock { Text = $"Paid Service: {settings.CurrencySymbol}{invoice.PaidServiceAmount:N2}", FontSize = 8 * pt });
             if (!isEstimate)
-                stack.Children.Add(new TextBlock { Text = $"Tax: {settings.CurrencySymbol}{invoice.TaxTotal:N2}", FontSize = 8 });
-            stack.Children.Add(new TextBlock { Text = $"Total: {settings.CurrencySymbol}{invoice.GrandTotal:N2}", FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) });
+                stack.Children.Add(new TextBlock { Text = $"Tax: {settings.CurrencySymbol}{invoice.TaxTotal:N2}", FontSize = 8 * pt });
+            stack.Children.Add(new TextBlock { Text = $"Total: {settings.CurrencySymbol}{invoice.GrandTotal:N2}", FontSize = 10 * pt, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) });
             return stack;
         }
     }

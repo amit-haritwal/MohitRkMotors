@@ -122,6 +122,8 @@ namespace MohitRkMotors.Billing.App.Views
                     break;
                 }
             }
+            if (PaperSizeCombo.SelectedIndex < 0) PaperSizeCombo.SelectedIndex = 1;
+            OrientationCombo.SelectedIndex = s.PaperOrientation == PageOrientationOption.Landscape ? 1 : 0;
             PrinterCombo.Text = s.DefaultPrinter ?? string.Empty;
             PaymentTrackingCheck.IsChecked = s.EnablePaymentTracking;
             DefaultPaymentStatusCombo.SelectedIndex = string.Equals(s.DefaultPaymentStatus, "Full", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -383,6 +385,7 @@ namespace MohitRkMotors.Billing.App.Views
             s.RoundGrandTotalToNearestRupee = RoundRupeeCheck.IsChecked == true;
             var paperTag = (PaperSizeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
             s.PaperSize = Enum.TryParse<PaperSizeOption>(paperTag, out var parsedPaper) ? parsedPaper : PaperSizeOption.A4;
+            s.PaperOrientation = OrientationCombo.SelectedIndex == 1 ? PageOrientationOption.Landscape : PageOrientationOption.Portrait;
             s.DefaultPrinter = PrinterCombo.Text?.Trim() ?? string.Empty;
             s.EnablePaymentTracking = PaymentTrackingCheck.IsChecked == true;
             s.DefaultPaymentStatus = (DefaultPaymentStatusCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Unpaid";
