@@ -849,9 +849,15 @@ namespace MohitRkMotors.Billing.App.Views
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                if (InvoiceDocumentBuilder.PrintInvoice(saved, _ctx.Settings, showDialog: true))
+                try
                 {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", saved.InvoiceNumber, $"Printed via native OS dialog ({_ctx.Settings.PaperSize})");
+                    InvoicePdfExporter.OpenInSystemViewer(saved, _ctx.Settings);
+                    _ctx.AuditRepo.Log("PrintPreview", "Invoice", saved.InvoiceNumber, $"Opened native system viewer ({_ctx.Settings.PaperSize})");
+                }
+                catch (Exception ex)
+                {
+                    _ctx.Logger.LogError("OpenSystemPrintPreview", ex);
+                    MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but could not open system PDF preview: {ex.Message}", "Preview Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 _shell.NavigateHome();
             }

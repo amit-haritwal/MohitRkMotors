@@ -43,9 +43,9 @@
                         <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />
                         <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
                     </ComboBox>
-                    <Button Content="Print (Windows Dialog)..." Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="PrintWithDialog_Click" />
-                    <Button Content="Open PDF (System Viewer)" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="OpenSystemPdf_Click" />
+                    <Button Content="Print Preview (System Viewer)" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="OpenSystemPdf_Click" />
                     <Button Content="Quick Print" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="PrintDirect_Click" />
+                    <Button Content="Printer Dialog..." Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="PrintWithDialog_Click" />
                     <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="ExportPdf_Click" />
                     <Button x:Name="EditBillBtn" Content="Edit Bill" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="EditBill_Click" />
                     <Button Content="Share WhatsApp / Email" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="Share_Click" />

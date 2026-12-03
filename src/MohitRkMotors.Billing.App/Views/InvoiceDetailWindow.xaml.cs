@@ -182,9 +182,8 @@ namespace MohitRkMotors.Billing.App.Views
         {
             try
             {
-                var tempPdf = Path.Combine(Path.GetTempPath(), $"RKMotors_{_invoice.InvoiceNumber.Replace('/', '-')}_{DateTime.Now:yyyyMMddHHmmss}.pdf");
-                InvoicePdfExporter.ExportToPdf(_invoice, BuildEffectiveSettings(), tempPdf);
-                Process.Start(new ProcessStartInfo(tempPdf) { UseShellExecute = true });
+                InvoicePdfExporter.OpenInSystemViewer(_invoice, BuildEffectiveSettings());
+                _ctx.AuditRepo.Log("PrintPreview", "Invoice", _invoice.InvoiceNumber, $"Opened native system viewer ({GetSelectedPaperSize()})");
             }
             catch (Exception ex)
             {
