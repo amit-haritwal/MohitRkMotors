@@ -50,6 +50,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV5(conn);
                 }
+                if (currentVersion < 6)
+                {
+                    ApplyMigrationV6(conn);
+                }
             }
         }
 
@@ -376,6 +380,24 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (5, @ts, 'Basic Salary Management: Employees, SalaryAdvances, SalaryPayments');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV6(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                AddColumnIfMissing(conn, tx, "Invoices", "ShowPaymentOnBill", "INTEGER");
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (6, @ts, 'Per-invoice ShowPaymentOnBill option');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));

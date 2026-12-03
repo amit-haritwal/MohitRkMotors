@@ -74,6 +74,8 @@
                             <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
                         </ComboBox>
 
+                        <CheckBox x:Name="ShowPaymentCheck" Content="Show Paid &amp; Pending Amount" Margin="0,0,0,12" FontSize="12.5" Checked="ShowPayment_Changed" Unchecked="ShowPayment_Changed" />
+
                         <Border Background="#F3F4F6" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4" Padding="10">
                             <TextBlock x:Name="PageSummaryText" FontSize="12" Foreground="#374151" TextWrapping="Wrap" />
                         </Border>

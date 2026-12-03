@@ -206,6 +206,7 @@ namespace MohitRkMotors.Billing.App.Printing
             gfx.DrawString("Total:", fontTitle, XBrushes.Black, new XRect(midX + 6, ry, rw * 0.4, 14), XStringFormats.TopLeft);
             gfx.DrawString($"{cur}{invoice.GrandTotal:N2}", fontTitle, XBrushes.Black, new XRect(midX, ry, rw - 6, 14), XStringFormats.TopRight);
             ry += 18;
+            ry = DrawPdfPaymentRows(gfx, midX, ry, rw, cur, invoice, settings, fontBody, fontBold);
 
             ly = sumTop + 6;
             gfx.DrawString("INVOICE AMOUNT IN WORDS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 11;
@@ -309,6 +310,7 @@ namespace MohitRkMotors.Billing.App.Printing
             gfx.DrawString("Grand Total:", fontTitle, XBrushes.Black, new XRect(midX + 6, ry, rw * 0.48, 14), XStringFormats.TopLeft);
             gfx.DrawString($"{cur}{invoice.GrandTotal:N2}", fontTitle, XBrushes.Black, new XRect(midX, ry, rw - 6, 14), XStringFormats.TopRight);
             ry += 18;
+            ry = DrawPdfPaymentRows(gfx, midX, ry, rw, cur, invoice, settings, fontBody, fontBold);
 
             ly = sumTop + 6;
             gfx.DrawString("AMOUNT IN WORDS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 11;
@@ -410,6 +412,22 @@ namespace MohitRkMotors.Billing.App.Printing
             {
                 page.Orientation = PdfSharp.PageOrientation.Landscape;
             }
+        }
+
+        private static double DrawPdfPaymentRows(XGraphics gfx, double midX, double ry, double rw, string cur, Invoice invoice, BusinessSettings settings, XFont fontBody, XFont fontBold)
+        {
+            var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
+            if (!showPay) return ry;
+            if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return ry;
+
+            DrawKvPdf(gfx, midX, ry, rw, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2}", fontBody, fontBody);
+            ry += 13;
+            if (invoice.BalanceDue > 0.009m)
+            {
+                DrawKvPdf(gfx, midX, ry, rw, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontBold, fontBold);
+                ry += 13;
+            }
+            return ry;
         }
 
         private static string Truncate(string s, int maxLen)

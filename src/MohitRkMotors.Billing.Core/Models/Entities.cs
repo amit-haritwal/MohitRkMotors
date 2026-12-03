@@ -125,6 +125,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal AmountPaid { get; set; }
         public decimal BalanceDue { get; set; }
         public string PaymentMode { get; set; } = "Cash";
+        public bool? ShowPaymentOnBill { get; set; }
         public string Notes { get; set; } = string.Empty;
         public string PlaceOfSupply { get; set; } = "08-Rajasthan";
         public bool IsInterState { get; set; } = false;

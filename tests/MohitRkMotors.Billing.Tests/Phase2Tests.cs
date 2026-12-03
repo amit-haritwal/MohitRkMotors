@@ -580,6 +580,14 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual(originalNumber, updated.InvoiceNumber);
             Assert.AreEqual(1350m, updated.GrandTotal);
             Assert.AreEqual(7m, _itemRepo.GetById(item.ItemId).StockQuantity);
+
+            // Verify ShowPaymentOnBill persists across create and update
+            updated.ShowPaymentOnBill = true;
+            updated.AmountPaid = 500m;
+            InvoiceCalculator.CalculateInvoice(updated, settings.TaxMode, settings.DiscountStage, false);
+            var updatedPay = _invoiceRepo.UpdateInvoice(updated, settings);
+            Assert.IsTrue(updatedPay.ShowPaymentOnBill == true);
+            Assert.AreEqual(850m, updatedPay.BalanceDue);
         }
     }
 }

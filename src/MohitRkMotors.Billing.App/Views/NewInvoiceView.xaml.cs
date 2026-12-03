@@ -158,6 +158,7 @@ namespace MohitRkMotors.Billing.App.Views
                 }
             }
             if (PaymentModeCombo.SelectedIndex < 0) PaymentModeCombo.SelectedIndex = 0;
+            ShowPaymentOnBillCheck.IsChecked = _ctx.Settings.EnablePaymentTracking;
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
             ItemPickerCombo.ItemsSource = items;
@@ -232,6 +233,8 @@ namespace MohitRkMotors.Billing.App.Views
                     PaymentQuickCombo.SelectedIndex = 1;
                 else
                     PaymentQuickCombo.SelectedIndex = 2;
+
+                ShowPaymentOnBillCheck.IsChecked = inv.ShowPaymentOnBill ?? _ctx.Settings.EnablePaymentTracking;
 
                 _lines.Clear();
                 foreach (var item in inv.Items)
@@ -658,6 +661,7 @@ namespace MohitRkMotors.Billing.App.Views
                 PaidServiceAmount = Math.Max(0m, paidService),
                 AmountPaid = Math.Max(0m, paid),
                 PaymentMode = (PaymentModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash",
+                ShowPaymentOnBill = ShowPaymentOnBillCheck?.IsChecked == true,
                 Status = InvoiceStatus.Final
             };
 

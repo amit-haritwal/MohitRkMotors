@@ -23,7 +23,7 @@ namespace MohitRkMotors.Billing.Core.Data
             VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
             Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
             TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
-            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt";
+            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill";
 
         private readonly AppPaths _paths;
 
@@ -163,7 +163,7 @@ namespace MohitRkMotors.Billing.Core.Data
                             VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
                             Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
                             TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
-                            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt
+                            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill
                         ) VALUES (
                             @num, @date, @cid,
                             @cname, @cphone, @nphone,
@@ -171,7 +171,7 @@ namespace MohitRkMotors.Billing.Core.Data
                             @veh, @nveh, @vehName, @kms,
                             @sub, @discTot, @invDiscPct, @invDiscAmt, @paidSvc,
                             @taxTot, @grandTot, @paid, @bal, @pmode, @notes,
-                            @pos, @interState, @billType, @status, @now, @now
+                            @pos, @interState, @billType, @status, @now, @now, @showPay
                         );
                         SELECT last_insert_rowid();", conn, tx))
                     {
@@ -203,6 +203,7 @@ namespace MohitRkMotors.Billing.Core.Data
                         cmd.Parameters.AddWithValue("@billType", (int)invoice.BillType);
                         cmd.Parameters.AddWithValue("@status", (int)invoice.Status);
                         cmd.Parameters.AddWithValue("@now", nowUtc);
+                        cmd.Parameters.AddWithValue("@showPay", invoice.ShowPaymentOnBill.HasValue ? (object)(invoice.ShowPaymentOnBill.Value ? 1 : 0) : DBNull.Value);
 
                         invoice.InvoiceId = Convert.ToInt64(cmd.ExecuteScalar());
                     }
@@ -340,6 +341,7 @@ namespace MohitRkMotors.Billing.Core.Data
                             PlaceOfSupply = @pos,
                             IsInterState = @interState,
                             BillType = @billType,
+                            ShowPaymentOnBill = @showPay,
                             UpdatedAt = @now
                         WHERE InvoiceId = @id;", conn, tx))
                     {
@@ -369,6 +371,7 @@ namespace MohitRkMotors.Billing.Core.Data
                         cmd.Parameters.AddWithValue("@pos", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply.Trim());
                         cmd.Parameters.AddWithValue("@interState", invoice.IsInterState ? 1 : 0);
                         cmd.Parameters.AddWithValue("@billType", (int)invoice.BillType);
+                        cmd.Parameters.AddWithValue("@showPay", invoice.ShowPaymentOnBill.HasValue ? (object)(invoice.ShowPaymentOnBill.Value ? 1 : 0) : DBNull.Value);
                         cmd.Parameters.AddWithValue("@now", nowUtc);
                         cmd.ExecuteNonQuery();
                     }
@@ -1242,7 +1245,8 @@ namespace MohitRkMotors.Billing.Core.Data
                 BillType = (BillType)r.GetInt32(26),
                 Status = (InvoiceStatus)r.GetInt32(27),
                 CreatedAt = DateTime.Parse(r.GetString(28), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                UpdatedAt = DateTime.Parse(r.GetString(29), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+                UpdatedAt = DateTime.Parse(r.GetString(29), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                ShowPaymentOnBill = r.FieldCount > 30 && !r.IsDBNull(30) ? (bool?)(r.GetInt32(30) == 1) : null
             };
         }
     }

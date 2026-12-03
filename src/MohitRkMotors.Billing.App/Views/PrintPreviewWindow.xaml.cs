@@ -24,6 +24,7 @@ namespace MohitRkMotors.Billing.App.Views
             BillTitleText.Text = $"{(_invoice.BillType == BillType.Estimate ? "Kachha / Estimate" : "GST Tax Invoice")} #{_invoice.InvoiceNumber} — {_invoice.CustomerNameSnapshot}";
             LoadPrinters();
             SelectPaperAndOrientation(_ctx.Settings.PaperSize, _ctx.Settings.PaperOrientation);
+            ShowPaymentCheck.IsChecked = _invoice.ShowPaymentOnBill ?? _ctx.Settings.EnablePaymentTracking;
             _isUiReady = true;
             RenderPreview();
         }
@@ -102,6 +103,7 @@ namespace MohitRkMotors.Billing.App.Views
             var s = _ctx.Settings;
             var selectedPaper = GetSelectedPaperSize();
             var selectedOrient = GetSelectedOrientation();
+            var showPay = ShowPaymentCheck?.IsChecked == true;
 
             return new BusinessSettings
             {
@@ -126,7 +128,7 @@ namespace MohitRkMotors.Billing.App.Views
                 PaperSize = selectedPaper,
                 PaperOrientation = selectedOrient,
                 DefaultPrinter = s.DefaultPrinter,
-                EnablePaymentTracking = s.EnablePaymentTracking,
+                EnablePaymentTracking = showPay,
                 TermsAndConditions = s.TermsAndConditions
             };
         }
@@ -134,6 +136,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void RenderPreview()
         {
             var effective = BuildEffectiveSettings();
+            _invoice.ShowPaymentOnBill = effective.EnablePaymentTracking;
             var isThermal = effective.PaperSize == PaperSizeOption.Thermal80mm || effective.PaperSize == PaperSizeOption.Thermal58mm;
             PortraitRadio.IsEnabled = !isThermal;
             LandscapeRadio.IsEnabled = !isThermal;
@@ -153,6 +156,12 @@ namespace MohitRkMotors.Billing.App.Views
         }
 
         private void Orientation_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            RenderPreview();
+        }
+
+        private void ShowPayment_Changed(object sender, RoutedEventArgs e)
         {
             if (!_isUiReady) return;
             RenderPreview();

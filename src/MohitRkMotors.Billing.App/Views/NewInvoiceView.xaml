@@ -240,6 +240,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Total (Items):" FontSize="13" Foreground="#374151" />
@@ -279,6 +280,10 @@
                         </ComboBox>
                         <TextBlock x:Name="BalanceDueText" Text="Bal: ₹0.00" FontSize="12" FontWeight="Bold" Foreground="#B91C1C" VerticalAlignment="Center" />
                     </StackPanel>
+
+                    <CheckBox x:Name="ShowPaymentOnBillCheck" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2"
+                              Content="Show Paid &amp; Pending Amount on Printed Bill (Default from Settings)"
+                              FontSize="12" Margin="0,6,0,0" />
                 </Grid>
             </Grid>
         </Border>

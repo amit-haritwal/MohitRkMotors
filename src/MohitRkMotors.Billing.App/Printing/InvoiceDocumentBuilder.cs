@@ -446,8 +446,7 @@ namespace MohitRkMotors.Billing.App.Printing
             grandBorder.Child = grandRow;
             totStack.Children.Add(grandBorder);
 
-            if (settings.EnablePaymentTracking && invoice.AmountPaid > 0)
-                AddKvRow(totStack, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2} (Bal: {cur}{invoice.BalanceDue:N2})", fontSize - 0.8, false);
+            AppendPaymentRows(totStack, invoice, settings, fontSize);
 
             Grid.SetColumn(totStack, 1);
             r4.Children.Add(totStack);
@@ -591,8 +590,7 @@ namespace MohitRkMotors.Billing.App.Printing
             gtBorder.Child = gtGrid;
             rightSum.Children.Add(gtBorder);
 
-            if (settings.EnablePaymentTracking && invoice.AmountPaid > 0)
-                AddKvRow(rightSum, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2} (Bal: {cur}{invoice.BalanceDue:N2})", fontSize - 0.8, false);
+            AppendPaymentRows(rightSum, invoice, settings, fontSize);
 
             var rightSumBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.9), Child = rightSum };
             Grid.SetColumn(rightSumBorder, 1);
@@ -674,7 +672,28 @@ namespace MohitRkMotors.Billing.App.Printing
             if (!isEstimate)
                 stack.Children.Add(new TextBlock { Text = $"Tax: {settings.CurrencySymbol}{invoice.TaxTotal:N2}", FontSize = 8 * pt });
             stack.Children.Add(new TextBlock { Text = $"Total: {settings.CurrencySymbol}{invoice.GrandTotal:N2}", FontSize = 10 * pt, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) });
+            var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
+            if (showPay && (invoice.BalanceDue > 0.009m || invoice.AmountPaid > 0.009m))
+            {
+                stack.Children.Add(new TextBlock { Text = $"Paid ({invoice.PaymentMode}): {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
+                if (invoice.BalanceDue > 0.009m)
+                    stack.Children.Add(new TextBlock { Text = $"Pending Due: {settings.CurrencySymbol}{invoice.BalanceDue:N2}", FontSize = 8.5 * pt, FontWeight = FontWeights.Bold });
+            }
             return stack;
+        }
+
+        private static void AppendPaymentRows(StackPanel stack, Invoice invoice, BusinessSettings settings, double fontSize)
+        {
+            var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
+            if (!showPay) return;
+            if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return;
+
+            var cur = settings.CurrencySymbol;
+            AddKvRow(stack, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
+            if (invoice.BalanceDue > 0.009m)
+                AddKvRow(stack, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontSize - 0.3, true);
+            else
+                AddKvRow(stack, "Balance Due:", $"{cur}0.00 (Paid)", fontSize - 0.5, false);
         }
     }
 }
