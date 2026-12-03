@@ -643,5 +643,104 @@ namespace MohitRkMotors.Billing.Tests
             Assert.IsTrue(ca.HsnSummaryRows.Any(h => h.HsnSacCode == "8708" && h.TaxableValue == 1800m));
             Assert.IsTrue(ca.HsnSummaryRows.Any(h => h.HsnSacCode == "9987" && h.TaxableValue == 1000m && h.CgstAmount == 90m));
         }
+
+        [TestMethod]
+        public void MultiInstallmentPayments_ReconcileWithoutMismatch_AndPreventOverpayment()
+        {
+            var settings = _settingsRepo.Load();
+            var inv = new Invoice
+            {
+                BillType = BillType.Estimate,
+                InvoiceDate = new DateTime(2026, 7, 15),
+                CustomerNameSnapshot = "Ramesh Kumar",
+                VehicleNumberSnapshot = "RJ14AB1234",
+                PaymentMode = "UPI",
+                AmountPaid = 0m
+            };
+            inv.Items.Add(new InvoiceItem
+            {
+                DescriptionSnapshot = "Engine Oil",
+                HsnSacSnapshot = "2710",
+                Unit = "Ltr",
+                Quantity = 1m,
+                UnitPrice = 500m,
+                TaxRate = 0m
+            });
+            InvoiceCalculator.CalculateInvoice(inv, TaxMode.Exclusive, DiscountStage.BeforeTax, false, 18m);
+            Assert.AreEqual(500m, inv.GrandTotal);
+
+            var saved = _invoiceRepo.CreateInvoice(inv, settings);
+            Assert.AreEqual(0m, saved.AmountPaid);
+            Assert.AreEqual(500m, saved.BalanceDue);
+
+            // Two separate UPI installments of 100 each
+            _paymentRepo.RecordPayment(saved.InvoiceId, 100m, "UPI", "GPay-Txn-1");
+            _paymentRepo.RecordPayment(saved.InvoiceId, 100m, "UPI", "GPay-Txn-2");
+
+            var afterTwoUpi = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(200m, afterTwoUpi.AmountPaid);
+            Assert.AreEqual(300m, afterTwoUpi.BalanceDue);
+            Assert.AreEqual("UPI", afterTwoUpi.PaymentMode);
+            Assert.AreEqual(2, afterTwoUpi.Payments.Count);
+
+            // Third payment via Cash
+            _paymentRepo.RecordPayment(saved.InvoiceId, 50m, "Cash", "Counter");
+            var afterCash = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(250m, afterCash.AmountPaid);
+            Assert.AreEqual(250m, afterCash.BalanceDue);
+            Assert.IsTrue(afterCash.PaymentMode.Contains("UPI") && afterCash.PaymentMode.Contains("Cash"));
+            Assert.AreEqual(3, afterCash.Payments.Count);
+
+            // Overpayment beyond remaining balance (250) must fail
+            Assert.ThrowsException<InvalidOperationException>(() =>
+                _paymentRepo.RecordPayment(saved.InvoiceId, 260m, "Cash", "Excess"));
+
+            // Editing invoice GrandTotal below already-paid installments (250) must also fail
+            afterCash.Items[0].UnitPrice = 100m;
+            InvoiceCalculator.CalculateInvoice(afterCash, TaxMode.Exclusive, DiscountStage.BeforeTax, false, 18m);
+            Assert.ThrowsException<InvalidOperationException>(() =>
+                _invoiceRepo.UpdateInvoice(afterCash, settings));
+
+            // Delete only the mistaken Cash installment -> totals & PaymentMode must resync to 200 UPI
+            var cashEntry = afterCash.Payments.Single(p => p.PaymentMode == "Cash");
+            _paymentRepo.DeletePayment(cashEntry.PaymentId);
+
+            var afterDelete = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(200m, afterDelete.AmountPaid);
+            Assert.AreEqual(300m, afterDelete.BalanceDue);
+            Assert.AreEqual("UPI", afterDelete.PaymentMode);
+            Assert.AreEqual(2, afterDelete.Payments.Count);
+
+            // Valid UpdateInvoice to 400 preserves both UPI installments and recomputes BalanceDue = 200
+            afterDelete.Items[0].UnitPrice = 400m;
+            InvoiceCalculator.CalculateInvoice(afterDelete, TaxMode.Exclusive, DiscountStage.BeforeTax, false, 18m);
+            _invoiceRepo.UpdateInvoice(afterDelete, settings);
+
+            var afterUpdate = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(400m, afterUpdate.GrandTotal);
+            Assert.AreEqual(200m, afterUpdate.AmountPaid);
+            Assert.AreEqual(200m, afterUpdate.BalanceDue);
+            Assert.AreEqual(2, afterUpdate.Payments.Count);
+
+            // Sales report matches SUM(Payments) and BalanceDue with zero mismatch
+            var sales = _reportService.GenerateSalesReport(new DateTime(2026, 7, 1), new DateTime(2026, 7, 31));
+            Assert.AreEqual(400m, sales.GrandTotal);
+            Assert.AreEqual(200m, sales.TotalCollected);
+            Assert.AreEqual(200m, sales.TotalOutstanding);
+
+            // Settling remaining via SetInvoicePaidAmount preserves prior 2 UPI installments and appends Cash delta
+            _paymentRepo.SetInvoicePaidAmount(saved.InvoiceId, 400m, "Cash", "Final settlement");
+            var fullyPaid = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(400m, fullyPaid.AmountPaid);
+            Assert.AreEqual(0m, fullyPaid.BalanceDue);
+            Assert.AreEqual(3, fullyPaid.Payments.Count);
+
+            // Resetting to 0 clears all installments cleanly
+            _paymentRepo.SetInvoicePaidAmount(saved.InvoiceId, 0m, "Cash", "Reset");
+            var resetInv = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual(0m, resetInv.AmountPaid);
+            Assert.AreEqual(400m, resetInv.BalanceDue);
+            Assert.AreEqual(0, resetInv.Payments.Count);
+        }
     }
 }

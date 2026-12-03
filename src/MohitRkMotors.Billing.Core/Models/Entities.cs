@@ -142,6 +142,7 @@ namespace MohitRkMotors.Billing.Core.Models
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public List<InvoiceItem> Items { get; set; } = new List<InvoiceItem>();
+        public List<PaymentRecord> Payments { get; set; } = new List<PaymentRecord>();
 
         public string BillVariantLabel => BillType == BillType.TaxInvoice ? "GST Invoice" : "Kachha Bill";
 

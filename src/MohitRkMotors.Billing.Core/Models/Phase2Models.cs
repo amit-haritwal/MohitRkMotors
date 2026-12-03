@@ -54,6 +54,8 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal Amount { get; set; }
         public string PaymentMode { get; set; } = "Cash";
         public string Reference { get; set; } = string.Empty;
+
+        public string DisplayDate => PaymentDate.ToLocalTime().ToString("dd-MM-yy hh:mm tt");
     }
 
     public class CreditNote

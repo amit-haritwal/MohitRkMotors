@@ -241,6 +241,15 @@ namespace MohitRkMotors.Billing.App.Views
 
                 ShowPaymentOnBillCheck.IsChecked = inv.ShowPaymentOnBill ?? _ctx.Settings.EnablePaymentTracking;
 
+                if (inv.Payments != null && inv.Payments.Count > 1)
+                {
+                    PaymentQuickCombo.IsEnabled = false;
+                    AmountPaidBox.IsEnabled = false;
+                    PaymentModeCombo.IsEnabled = false;
+                    PaymentQuickCombo.ToolTip = "Multiple installments recorded — manage payments in Bill Details";
+                    AmountPaidBox.ToolTip = "Multiple installments recorded — manage payments in Bill Details";
+                }
+
                 _lines.Clear();
                 foreach (var item in inv.Items)
                 {

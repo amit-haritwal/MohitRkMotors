@@ -78,17 +78,17 @@
 
                         <WrapPanel Margin="0,0,0,10">
                             <Button x:Name="MarkFullPaidBtn" Content="Mark 100% Paid" Style="{StaticResource PrimaryButton}" Margin="0,0,6,6" Click="MarkFullPaid_Click" />
-                            <Button x:Name="MarkUnpaidBtn" Content="Mark Unpaid (₹0)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="MarkUnpaid_Click" />
+                            <Button x:Name="MarkUnpaidBtn" Content="Reset Payments (₹0)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="MarkUnpaid_Click" />
                         </WrapPanel>
 
-                        <TextBlock Text="Set / Edit Paid Amount" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="Add Payment (Installment)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="8" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="PayAmountBox" Grid.Column="0" ToolTip="Total paid amount" />
+                            <TextBox x:Name="PayAmountBox" Grid.Column="0" ToolTip="Amount being paid in this installment (defaults to remaining balance)" />
                             <ComboBox x:Name="PayModeCombo" Grid.Column="2" SelectedIndex="0">
                                 <ComboBoxItem Content="Cash" />
                                 <ComboBoxItem Content="UPI" />
@@ -96,11 +96,25 @@
                                 <ComboBoxItem Content="Bank" />
                             </ComboBox>
                         </Grid>
-                        <TextBox x:Name="PayRefBox" Margin="0,0,0,6" ToolTip="Reference / Notes (Optional)" />
-                        <Button x:Name="AddPaymentBtn" Content="Save Paid Amount" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12" Click="AddPayment_Click" />
+                        <TextBox x:Name="PayRefBox" Margin="0,0,0,6" ToolTip="Reference / UPI Txn ID / Notes (Optional)" />
+                        <Button x:Name="AddPaymentBtn" Content="+ Record Payment" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12" Click="AddPayment_Click" />
 
-                        <TextBlock Text="Payment Log" FontSize="12" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,0,4" />
-                        <ListBox x:Name="PaymentsList" Height="130" BorderBrush="#D1D5DB" />
+                        <TextBlock x:Name="PaymentLogHeaderText" Text="Payment Log (Installments)" FontSize="12" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,0,4" />
+                        <DataGrid x:Name="PaymentsGrid" Height="165" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" BorderBrush="#D1D5DB" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Date" Binding="{Binding DisplayDate}" Width="0.95*" />
+                                <DataGridTextColumn Header="Mode" Binding="{Binding PaymentMode}" Width="0.5*" />
+                                <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=0.00}" Width="0.65*" />
+                                <DataGridTextColumn Header="Ref / Note" Binding="{Binding Reference}" Width="0.9*" />
+                                <DataGridTemplateColumn Header="" Width="32">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="✕" ToolTip="Delete this payment entry" Padding="4,1" FontSize="11" Foreground="#991B1B" Background="Transparent" BorderThickness="0" Cursor="Hand" Click="DeletePaymentRow_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

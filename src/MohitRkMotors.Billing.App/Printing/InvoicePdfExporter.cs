@@ -172,7 +172,8 @@ namespace MohitRkMotors.Billing.App.Printing
                 y += rowH;
             }
 
-            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 145 : 170));
+            var extraPayH = Math.Max(0, BuildPdfPaymentDisplayLines(invoice, settings, cur).Count - 3) * 13;
+            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 145 : 170) - extraPayH);
             gfx.DrawRectangle(XPens.Black, x0, bodyTop, width, y - bodyTop);
             cx = x0;
             for (var i = 0; i < cols.Length - 1; i++)
@@ -312,7 +313,8 @@ namespace MohitRkMotors.Billing.App.Printing
                 y += itemRowH;
             }
 
-            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 140 : 165));
+            var extraPayH = Math.Max(0, BuildPdfPaymentDisplayLines(invoice, settings, cur).Count - 3) * 13;
+            y = Math.Max(y + 16, page.Height.Point - margin - (isA5 ? 140 : 165) - extraPayH);
             gfx.DrawLine(XPens.Black, x0, y, xr, y);
 
             // Bottom Connected Summary
@@ -378,6 +380,13 @@ namespace MohitRkMotors.Billing.App.Printing
             }
             y += 4;
             gfx.DrawString($"Total: {cur}{invoice.GrandTotal:N2}", fontBold, XBrushes.Black, new XRect(x, y, w, 13), XStringFormats.TopLeft);
+            y += 14;
+            var thermalPayRows = BuildPdfPaymentDisplayLines(invoice, settings, cur, unlimitedInstallments: true);
+            foreach (var row in thermalPayRows)
+            {
+                gfx.DrawString($"{row.Label} {row.Value}", row.Bold ? fontBold : fontBody, XBrushes.Black, new XRect(x, y, w, 11), XStringFormats.TopLeft);
+                y += 11;
+            }
         }
 
         private static void ConfigurePageSize(PdfPage page, PaperSizeOption size, PageOrientationOption orientation)
@@ -436,25 +445,66 @@ namespace MohitRkMotors.Billing.App.Printing
             }
         }
 
-        private static double DrawPdfPaymentRows(XGraphics gfx, double midX, double ry, double rw, string cur, Invoice invoice, BusinessSettings settings, XFont fontBody, XFont fontBold)
+        private sealed class PdfPayLine
         {
-            var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
-            if (!showPay) return ry;
-            if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return ry;
+            public string Label { get; set; }
+            public string Value { get; set; }
+            public bool Bold { get; set; }
+        }
 
-            var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
-            DrawKvPdf(gfx, midX, ry, rw, "Payment Mode:", invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", fontBody, fontBody);
-            ry += 13;
-            DrawKvPdf(gfx, midX, ry, rw, "Paid Amount:", $"{cur}{invoice.AmountPaid:N2}", fontBody, fontBody);
-            ry += 13;
-            if (invoice.BalanceDue > 0.009m)
+        private static System.Collections.Generic.List<PdfPayLine> BuildPdfPaymentDisplayLines(Invoice invoice, BusinessSettings settings, string cur, bool unlimitedInstallments = false)
+        {
+            var lines = new System.Collections.Generic.List<PdfPayLine>();
+            var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
+            if (!showPay) return lines;
+            if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return lines;
+
+            if (invoice.Payments != null && invoice.Payments.Count > 1)
             {
-                DrawKvPdf(gfx, midX, ry, rw, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontBold, fontBold);
-                ry += 13;
+                if (unlimitedInstallments || invoice.Payments.Count <= 4)
+                {
+                    for (var i = 0; i < invoice.Payments.Count; i++)
+                    {
+                        var p = invoice.Payments[i];
+                        var pMode = string.IsNullOrWhiteSpace(p.PaymentMode) ? "Cash" : p.PaymentMode;
+                        lines.Add(new PdfPayLine { Label = $"Pay #{i + 1} ({p.PaymentDate.ToLocalTime():dd-MM}, {pMode}):", Value = $"{cur}{p.Amount:N2}", Bold = false });
+                    }
+                }
+                else
+                {
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var p = invoice.Payments[i];
+                        var pMode = string.IsNullOrWhiteSpace(p.PaymentMode) ? "Cash" : p.PaymentMode;
+                        lines.Add(new PdfPayLine { Label = $"Pay #{i + 1} ({p.PaymentDate.ToLocalTime():dd-MM}, {pMode}):", Value = $"{cur}{p.Amount:N2}", Bold = false });
+                    }
+                    var remSum = invoice.Payments.Skip(3).Sum(p => p.Amount);
+                    lines.Add(new PdfPayLine { Label = $"+{invoice.Payments.Count - 3} more payments:", Value = $"{cur}{remSum:N2}", Bold = false });
+                }
+
+                lines.Add(new PdfPayLine { Label = "Total Paid:", Value = $"{cur}{invoice.AmountPaid:N2}", Bold = false });
             }
             else
             {
-                DrawKvPdf(gfx, midX, ry, rw, "Balance Due:", $"{cur}0.00 (Paid)", fontBody, fontBody);
+                var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+                lines.Add(new PdfPayLine { Label = "Payment Mode:", Value = invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", Bold = false });
+                lines.Add(new PdfPayLine { Label = "Paid Amount:", Value = $"{cur}{invoice.AmountPaid:N2}", Bold = false });
+            }
+
+            if (invoice.BalanceDue > 0.009m)
+                lines.Add(new PdfPayLine { Label = "Pending / Balance Due:", Value = $"{cur}{invoice.BalanceDue:N2}", Bold = true });
+            else
+                lines.Add(new PdfPayLine { Label = "Balance Due:", Value = $"{cur}0.00 (Paid)", Bold = false });
+
+            return lines;
+        }
+
+        private static double DrawPdfPaymentRows(XGraphics gfx, double midX, double ry, double rw, string cur, Invoice invoice, BusinessSettings settings, XFont fontBody, XFont fontBold)
+        {
+            foreach (var row in BuildPdfPaymentDisplayLines(invoice, settings, cur))
+            {
+                var f = row.Bold ? fontBold : fontBody;
+                DrawKvPdf(gfx, midX, ry, rw, row.Label, row.Value, f, f);
                 ry += 13;
             }
             return ry;

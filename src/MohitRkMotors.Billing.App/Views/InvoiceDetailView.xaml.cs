@@ -26,6 +26,14 @@ namespace MohitRkMotors.Billing.App.Views
             _shell = shell ?? throw new ArgumentNullException(nameof(shell));
 
             InitializeComponent();
+            foreach (ComboBoxItem item in PayModeCombo.Items)
+            {
+                if (string.Equals(item.Content?.ToString(), _ctx.Settings.DefaultPaymentMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    PayModeCombo.SelectedItem = item;
+                    break;
+                }
+            }
             RefreshView();
         }
 
@@ -40,10 +48,13 @@ namespace MohitRkMotors.Billing.App.Views
             ItemsSummaryGrid.ItemsSource = _invoice.Items;
             BillTotalsFooterText.Text = $"Subtotal: {cur}{_invoice.Subtotal:0.00}   |   Discount: {cur}{_invoice.DiscountTotal + _invoice.InvoiceDiscountAmount:0.00}   |   Tax: {cur}{_invoice.TaxTotal:0.00}   |   Paid Service: {cur}{_invoice.PaidServiceAmount:0.00}   |   Grand Total: {cur}{_invoice.GrandTotal:0.00}";
 
+            var modeSummary = string.IsNullOrWhiteSpace(_invoice.PaymentMode) ? "-" : _invoice.PaymentMode;
             PaymentSummaryText.Text =
-                $"Grand Total: {cur}{_invoice.GrandTotal:0.00}\nPaid: {cur}{_invoice.AmountPaid:0.00}   |   Balance Due: {cur}{_invoice.BalanceDue:0.00}";
+                $"Grand Total: {cur}{_invoice.GrandTotal:0.00}\nPaid: {cur}{_invoice.AmountPaid:0.00}   |   Balance Due: {cur}{_invoice.BalanceDue:0.00}\nMode: {modeSummary}";
 
-            PayAmountBox.Text = _invoice.AmountPaid.ToString("0.00", CultureInfo.InvariantCulture);
+            PayAmountBox.Text = _invoice.BalanceDue > 0.009m
+                ? _invoice.BalanceDue.ToString("0.00", CultureInfo.InvariantCulture)
+                : "0.00";
 
             if (_invoice.Status == InvoiceStatus.Cancelled)
             {
@@ -80,16 +91,23 @@ namespace MohitRkMotors.Billing.App.Views
 
             MarkFullPaidBtn.Visibility = (!isCancelled && !isFullPaid) ? Visibility.Visible : Visibility.Collapsed;
             MarkUnpaidBtn.Visibility = (!isCancelled && !isUnpaid) ? Visibility.Visible : Visibility.Collapsed;
-            AddPaymentBtn.IsEnabled = !isCancelled;
+            var canAddPay = !isCancelled && !isFullPaid;
+            PayAmountBox.IsEnabled = canAddPay;
+            PayModeCombo.IsEnabled = canAddPay;
+            PayRefBox.IsEnabled = canAddPay;
+            AddPaymentBtn.IsEnabled = canAddPay;
 
             var creditNotes = _ctx.InvoiceRepo.GetCreditNotesForInvoice(_invoice.InvoiceId);
             ReturnBtn.Content = creditNotes.Count > 0
                 ? $"Returns / Credit Note ({creditNotes.Count})"
                 : "Returns / Credit Note";
 
-            PaymentsList.ItemsSource = _ctx.PaymentRepo.GetPaymentsForInvoice(_invoice.InvoiceId)
-                .Select(p => $"{p.PaymentDate.ToLocalTime():dd-MM-yy}  {cur}{p.Amount:0.00} ({p.PaymentMode}) {p.Reference}")
-                .ToList();
+            var payments = _ctx.PaymentRepo.GetPaymentsForInvoice(_invoice.InvoiceId);
+            _invoice.Payments = payments;
+            PaymentLogHeaderText.Text = payments.Count > 0
+                ? $"Payment Log ({payments.Count} {(payments.Count == 1 ? "entry" : "entries")})"
+                : "Payment Log (No payments yet)";
+            PaymentsGrid.ItemsSource = payments;
         }
 
         private void InvoiceDetailView_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -205,25 +223,28 @@ namespace MohitRkMotors.Billing.App.Views
             win.ShowDialog();
         }
 
-        private void MarkFullPaid_Click(object sender, RoutedEventArgs e) => ApplyPaidAmount(_invoice.GrandTotal, "100% Paid");
-        private void MarkUnpaid_Click(object sender, RoutedEventArgs e) => ApplyPaidAmount(0m, "Marked Unpaid");
+        private string SelectedPayMode() =>
+            (PayModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString()
+            ?? (string.IsNullOrWhiteSpace(_ctx.Settings.DefaultPaymentMode) ? "Cash" : _ctx.Settings.DefaultPaymentMode);
 
-        private void AddPayment_Click(object sender, RoutedEventArgs e)
+        private void MarkFullPaid_Click(object sender, RoutedEventArgs e)
         {
-            if (!decimal.TryParse(PayAmountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var amt) || amt < 0m)
-            {
-                MessageBox.Show("Enter a valid non-negative paid amount.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            ApplyPaidAmount(amt, PayRefBox.Text);
+            if (_invoice.BalanceDue <= 0.009m) return;
+            var refText = string.IsNullOrWhiteSpace(PayRefBox.Text) ? "Final balance settled" : PayRefBox.Text.Trim();
+            RecordInstallment(_invoice.BalanceDue, refText);
         }
 
-        private void ApplyPaidAmount(decimal amount, string reference)
+        private void MarkUnpaid_Click(object sender, RoutedEventArgs e)
         {
+            if (_invoice.Payments != null && _invoice.Payments.Count > 1)
+            {
+                if (MessageBox.Show($"Remove all {_invoice.Payments.Count} recorded payment entries and mark this bill Unpaid (₹0.00)?", "Reset Payments", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    return;
+            }
+
             try
             {
-                var mode = (PayModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash";
-                _ctx.PaymentRepo.SetInvoicePaidAmount(_invoice.InvoiceId, amount, mode, reference);
+                _ctx.PaymentRepo.SetInvoicePaidAmount(_invoice.InvoiceId, 0m, SelectedPayMode(), "Marked Unpaid");
                 _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
                 PayRefBox.Clear();
                 RefreshView();
@@ -231,6 +252,57 @@ namespace MohitRkMotors.Billing.App.Views
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Payment Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void AddPayment_Click(object sender, RoutedEventArgs e)
+        {
+            if (!decimal.TryParse(PayAmountBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var amt) || amt <= 0m)
+            {
+                MessageBox.Show("Enter a valid positive payment amount.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            RecordInstallment(amt, PayRefBox.Text);
+        }
+
+        private void RecordInstallment(decimal amount, string reference)
+        {
+            try
+            {
+                _ctx.PaymentRepo.RecordPayment(_invoice.InvoiceId, amount, SelectedPayMode(), reference);
+                _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
+                PayRefBox.Clear();
+                RefreshView();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Payment Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void DeletePaymentRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (_invoice.Status == InvoiceStatus.Cancelled)
+            {
+                MessageBox.Show("Uncancel the bill before removing payment entries.", "Cancelled Bill", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (!(sender is FrameworkElement fe) || !(fe.DataContext is PaymentRecord rec))
+                return;
+
+            var cur = _ctx.Settings.CurrencySymbol;
+            if (MessageBox.Show($"Remove payment entry of {cur}{rec.Amount:0.00} ({rec.PaymentMode}) on {rec.DisplayDate}?", "Delete Payment Entry", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                _ctx.PaymentRepo.DeletePayment(rec.PaymentId);
+                _invoice = _ctx.InvoiceRepo.GetById(_invoice.InvoiceId);
+                RefreshView();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Delete Payment Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

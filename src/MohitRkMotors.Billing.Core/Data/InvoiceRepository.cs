@@ -414,6 +414,51 @@ namespace MohitRkMotors.Billing.Core.Data
 
                     InsertInvoiceItems(conn, tx, invoice, settings, nowUtc);
 
+                    int payCount = 0;
+                    using (var pCntCmd = new SQLiteCommand("SELECT COUNT(*) FROM Payments WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        pCntCmd.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                        payCount = Convert.ToInt32(pCntCmd.ExecuteScalar());
+                    }
+
+                    var targetPaid = InvoiceCalculator.RoundCurrency(Math.Max(0m, Math.Min(invoice.AmountPaid, invoice.GrandTotal)));
+                    var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode.Trim();
+
+                    if (payCount >= 2)
+                    {
+                        var existingSum = PaymentRepository.GetSumPayments(conn, tx, invoice.InvoiceId);
+                        if (existingSum > invoice.GrandTotal + 0.01m)
+                        {
+                            throw new InvalidOperationException(
+                                $"Total received payments ({existingSum:0.00}) exceed the updated bill total ({invoice.GrandTotal:0.00}). Please adjust payments in Bill Details first.");
+                        }
+                        PaymentRepository.SyncInvoicePaymentTotals(conn, tx, invoice.InvoiceId, mode);
+                    }
+                    else
+                    {
+                        using (var delPay = new SQLiteCommand("DELETE FROM Payments WHERE InvoiceId = @id;", conn, tx))
+                        {
+                            delPay.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                            delPay.ExecuteNonQuery();
+                        }
+
+                        if (targetPaid > 0m)
+                        {
+                            using (var payCmd = new SQLiteCommand(@"
+                                INSERT INTO Payments (InvoiceId, PaymentDate, Amount, PaymentMode, Reference)
+                                VALUES (@invId, @pdate, @amt, @mode, 'At billing');", conn, tx))
+                            {
+                                payCmd.Parameters.AddWithValue("@invId", invoice.InvoiceId);
+                                payCmd.Parameters.AddWithValue("@pdate", nowUtc);
+                                payCmd.Parameters.AddWithValue("@amt", Convert.ToDouble(targetPaid, CultureInfo.InvariantCulture));
+                                payCmd.Parameters.AddWithValue("@mode", mode);
+                                payCmd.ExecuteNonQuery();
+                            }
+                        }
+
+                        PaymentRepository.SyncInvoicePaymentTotals(conn, tx, invoice.InvoiceId, mode);
+                    }
+
                     AuditRepository.Log(conn, tx, "EditInvoice", "Invoice", invoice.InvoiceNumber,
                         $"Variant={invoice.BillType}, Total={invoice.GrandTotal:0.00}, Items={invoice.Items.Count}", actingUser);
 
@@ -517,6 +562,30 @@ namespace MohitRkMotors.Billing.Core.Data
                                 TaxRate = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
                                 TaxAmount = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture),
                                 LineTotal = Convert.ToDecimal(r.GetDouble(13), CultureInfo.InvariantCulture)
+                            });
+                        }
+                    }
+                }
+
+                using (var pCmd = new SQLiteCommand(@"
+                    SELECT PaymentId, InvoiceId, PaymentDate, Amount, PaymentMode, Reference
+                    FROM Payments
+                    WHERE InvoiceId = @id
+                    ORDER BY PaymentId ASC;", conn))
+                {
+                    pCmd.Parameters.AddWithValue("@id", invoiceId);
+                    using (var r = pCmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            invoice.Payments.Add(new PaymentRecord
+                            {
+                                PaymentId = r.GetInt64(0),
+                                InvoiceId = r.GetInt64(1),
+                                PaymentDate = DateTime.Parse(r.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                                Amount = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture),
+                                PaymentMode = r.GetString(4),
+                                Reference = r.GetString(5)
                             });
                         }
                     }

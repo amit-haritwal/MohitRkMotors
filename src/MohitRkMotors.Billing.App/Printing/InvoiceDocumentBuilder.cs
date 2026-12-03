@@ -706,11 +706,27 @@ namespace MohitRkMotors.Billing.App.Printing
             var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
             if (showPay && (invoice.BalanceDue > 0.009m || invoice.AmountPaid > 0.009m))
             {
-                var modeText = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
-                stack.Children.Add(new TextBlock { Text = $"Payment Mode: {(invoice.AmountPaid > 0.009m ? modeText : $"{modeText} (Unpaid)")}", FontSize = 8 * pt });
-                stack.Children.Add(new TextBlock { Text = $"Paid: {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
+                if (invoice.Payments != null && invoice.Payments.Count > 1)
+                {
+                    for (var i = 0; i < invoice.Payments.Count; i++)
+                    {
+                        var p = invoice.Payments[i];
+                        var pMode = string.IsNullOrWhiteSpace(p.PaymentMode) ? "Cash" : p.PaymentMode;
+                        stack.Children.Add(new TextBlock { Text = $"Pay #{i + 1} ({p.PaymentDate.ToLocalTime():dd-MM}, {pMode}): {settings.CurrencySymbol}{p.Amount:N2}", FontSize = 7.5 * pt });
+                    }
+                    stack.Children.Add(new TextBlock { Text = $"Total Paid: {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
+                }
+                else
+                {
+                    var modeText = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+                    stack.Children.Add(new TextBlock { Text = $"Payment Mode: {(invoice.AmountPaid > 0.009m ? modeText : $"{modeText} (Unpaid)")}", FontSize = 8 * pt });
+                    stack.Children.Add(new TextBlock { Text = $"Paid: {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
+                }
+
                 if (invoice.BalanceDue > 0.009m)
                     stack.Children.Add(new TextBlock { Text = $"Pending Due: {settings.CurrencySymbol}{invoice.BalanceDue:N2}", FontSize = 8.5 * pt, FontWeight = FontWeights.Bold });
+                else
+                    stack.Children.Add(new TextBlock { Text = $"Balance Due: {settings.CurrencySymbol}0.00 (Paid)", FontSize = 8 * pt });
             }
             return stack;
         }
@@ -830,9 +846,38 @@ namespace MohitRkMotors.Billing.App.Printing
             if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return;
 
             var cur = settings.CurrencySymbol;
-            var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
-            AddKvRow(stack, "Payment Mode:", invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", fontSize - 0.5, false);
-            AddKvRow(stack, "Paid Amount:", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
+            if (invoice.Payments != null && invoice.Payments.Count > 1)
+            {
+                if (invoice.Payments.Count <= 4)
+                {
+                    for (var i = 0; i < invoice.Payments.Count; i++)
+                    {
+                        var p = invoice.Payments[i];
+                        var pMode = string.IsNullOrWhiteSpace(p.PaymentMode) ? "Cash" : p.PaymentMode;
+                        AddKvRow(stack, $"Pay #{i + 1} ({p.PaymentDate.ToLocalTime():dd-MM}, {pMode}):", $"{cur}{p.Amount:N2}", fontSize - 0.8, false);
+                    }
+                }
+                else
+                {
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var p = invoice.Payments[i];
+                        var pMode = string.IsNullOrWhiteSpace(p.PaymentMode) ? "Cash" : p.PaymentMode;
+                        AddKvRow(stack, $"Pay #{i + 1} ({p.PaymentDate.ToLocalTime():dd-MM}, {pMode}):", $"{cur}{p.Amount:N2}", fontSize - 0.8, false);
+                    }
+                    var remSum = invoice.Payments.Skip(3).Sum(p => p.Amount);
+                    AddKvRow(stack, $"+{invoice.Payments.Count - 3} more payments:", $"{cur}{remSum:N2}", fontSize - 0.8, false);
+                }
+
+                AddKvRow(stack, "Total Paid:", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
+            }
+            else
+            {
+                var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+                AddKvRow(stack, "Payment Mode:", invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", fontSize - 0.5, false);
+                AddKvRow(stack, "Paid Amount:", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
+            }
+
             if (invoice.BalanceDue > 0.009m)
                 AddKvRow(stack, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontSize - 0.3, true);
             else
