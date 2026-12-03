@@ -70,6 +70,14 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus("Creating new invoice — Tab/Enter for fast entry");
         }
 
+        public void NavigateEditInvoice(Invoice invoice)
+        {
+            if (invoice == null) return;
+            HighlightActiveNav(NavNewInvoiceBtn);
+            MainContent.Content = new NewInvoiceView(_ctx, this, invoice);
+            SetStatus($"Editing Bill {invoice.InvoiceNumber}");
+        }
+
         public void NavigateBillsHistorySearch(bool focusSearch = false, PaymentStatusFilter initialPaymentFilter = PaymentStatusFilter.All)
         {
             HighlightActiveNav(NavBillsSearchBtn);

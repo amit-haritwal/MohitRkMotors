@@ -546,5 +546,40 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual(1, pastCaReport.ActiveGstInvoiceCount);
             Assert.AreEqual("OLD-GST-2024-99", pastCaReport.B2bRows[0].InvoiceNumber);
         }
+
+        [TestMethod]
+        public void EditOldBill_UpdatesItemsDiscountAndRestoresStock_WithoutChangingBillNumber()
+        {
+            var settings = _settingsRepo.Load();
+            settings.EnableStockTracking = true;
+            _settingsRepo.Save(settings);
+
+            var item = new Item { ItemCode = "EDT-01", Name = "Brake Pad", SellingPrice = 500m, StockQuantity = 10m };
+            item.ItemId = _itemRepo.Save(item);
+
+            var inv = new Invoice
+            {
+                BillType = BillType.Estimate,
+                InvoiceDate = DateTime.Today.AddDays(-5),
+                CustomerNameSnapshot = "Edit Test Customer"
+            };
+            inv.Items.Add(new InvoiceItem { ItemId = item.ItemId, DescriptionSnapshot = "Brake Pad", Quantity = 2m, UnitPrice = 500m });
+            InvoiceCalculator.CalculateInvoice(inv, settings.TaxMode, settings.DiscountStage, false);
+            var created = _invoiceRepo.CreateInvoice(inv, settings);
+
+            // Stock should be 8 after initial bill
+            Assert.AreEqual(8m, _itemRepo.GetById(item.ItemId).StockQuantity);
+            var originalNumber = created.InvoiceNumber;
+
+            // Edit old bill: change Qty to 3 and add 10% invoice discount
+            created.InvoiceDiscountPercent = 10m;
+            created.Items[0].Quantity = 3m;
+            InvoiceCalculator.CalculateInvoice(created, settings.TaxMode, settings.DiscountStage, false);
+            var updated = _invoiceRepo.UpdateInvoice(created, settings);
+
+            Assert.AreEqual(originalNumber, updated.InvoiceNumber);
+            Assert.AreEqual(1350m, updated.GrandTotal);
+            Assert.AreEqual(7m, _itemRepo.GetById(item.ItemId).StockQuantity);
+        }
     }
 }

@@ -207,43 +207,7 @@ namespace MohitRkMotors.Billing.Core.Data
                         invoice.InvoiceId = Convert.ToInt64(cmd.ExecuteScalar());
                     }
 
-                    using (var itemCmd = new SQLiteCommand(@"
-                        INSERT INTO InvoiceItems (
-                            InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
-                            Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
-                            TaxRate, TaxAmount, LineTotal
-                        ) VALUES (
-                            @invId, @itemId, @code, @desc, @hsn,
-                            @qty, @unit, @price, @discPct, @discAmt,
-                            @taxRate, @taxAmt, @lineTot
-                        );
-                        SELECT last_insert_rowid();", conn, tx))
-                    {
-                        foreach (var line in invoice.Items)
-                        {
-                            itemCmd.Parameters.Clear();
-                            itemCmd.Parameters.AddWithValue("@invId", invoice.InvoiceId);
-                            itemCmd.Parameters.AddWithValue("@itemId", line.ItemId.HasValue ? (object)line.ItemId.Value : DBNull.Value);
-                            itemCmd.Parameters.AddWithValue("@code", (line.ItemCodeSnapshot ?? string.Empty).Trim());
-                            itemCmd.Parameters.AddWithValue("@desc", (line.DescriptionSnapshot ?? string.Empty).Trim());
-                            itemCmd.Parameters.AddWithValue("@hsn", (line.HsnSacSnapshot ?? string.Empty).Trim());
-                            itemCmd.Parameters.AddWithValue("@qty", Convert.ToDouble(line.Quantity, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@unit", string.IsNullOrWhiteSpace(line.Unit) ? "Pcs" : line.Unit.Trim());
-                            itemCmd.Parameters.AddWithValue("@price", Convert.ToDouble(line.UnitPrice, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@discPct", Convert.ToDouble(line.DiscountPercent, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@discAmt", Convert.ToDouble(line.DiscountAmount, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@taxRate", Convert.ToDouble(line.TaxRate, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@taxAmt", Convert.ToDouble(line.TaxAmount, CultureInfo.InvariantCulture));
-                            itemCmd.Parameters.AddWithValue("@lineTot", Convert.ToDouble(line.LineTotal, CultureInfo.InvariantCulture));
-                            line.InvoiceId = invoice.InvoiceId;
-                            line.InvoiceItemId = Convert.ToInt64(itemCmd.ExecuteScalar());
-
-                            if (settings.EnableStockTracking && line.ItemId.HasValue)
-                            {
-                                AdjustItemStock(conn, tx, line.ItemId.Value, -line.Quantity, nowUtc);
-                            }
-                        }
-                    }
+                    InsertInvoiceItems(conn, tx, invoice, settings, nowUtc);
 
                     if (invoice.AmountPaid > 0m)
                     {
@@ -285,6 +249,187 @@ namespace MohitRkMotors.Billing.Core.Data
             }
 
             return invoice;
+        }
+
+        public Invoice UpdateInvoice(Invoice invoice, BusinessSettings settings, string actingUser = "Operator")
+        {
+            if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            if (invoice.InvoiceId <= 0) throw new ArgumentException("Invalid invoice ID for update.");
+            if (invoice.Items == null || invoice.Items.Count == 0)
+                throw new InvalidOperationException("Cannot save an invoice without at least one line item.");
+            if (string.IsNullOrWhiteSpace(invoice.CustomerNameSnapshot))
+                throw new InvalidOperationException("Customer name is required.");
+            if (invoice.InvoiceDate == default(DateTime))
+                invoice.InvoiceDate = DateTime.Now;
+
+            var nowUtc = DateTime.UtcNow.ToString("o");
+            var normPhone = NormalizationHelper.NormalizePhone(invoice.CustomerPhoneSnapshot);
+            var normVehicle = NormalizationHelper.NormalizeVehicle(invoice.VehicleNumberSnapshot);
+
+            using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    string existingNumber;
+                    InvoiceStatus existingStatus;
+                    using (var chk = new SQLiteCommand("SELECT InvoiceNumber, Status FROM Invoices WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        chk.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                        using (var r = chk.ExecuteReader())
+                        {
+                            if (!r.Read()) throw new InvalidOperationException("Invoice not found.");
+                            existingNumber = r.GetString(0);
+                            existingStatus = (InvoiceStatus)r.GetInt32(1);
+                        }
+                    }
+
+                    if (existingStatus == InvoiceStatus.Cancelled)
+                        throw new InvalidOperationException("Cannot edit a cancelled bill. Uncancel it first.");
+
+                    invoice.InvoiceNumber = existingNumber;
+
+                    if (settings.EnableStockTracking)
+                    {
+                        using (var oldCmd = new SQLiteCommand("SELECT ItemId, Quantity FROM InvoiceItems WHERE InvoiceId = @id AND ItemId IS NOT NULL;", conn, tx))
+                        {
+                            oldCmd.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                            using (var r = oldCmd.ExecuteReader())
+                            {
+                                while (r.Read())
+                                {
+                                    var itemId = r.GetInt64(0);
+                                    var qty = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
+                                    AdjustItemStock(conn, tx, itemId, qty, nowUtc);
+                                }
+                            }
+                        }
+                    }
+
+                    invoice.CustomerId = FindOrCreateCustomer(conn, tx, invoice, normPhone, nowUtc);
+                    if (!string.IsNullOrWhiteSpace(normVehicle))
+                    {
+                        EnsureVehicleExists(conn, tx, invoice.CustomerId, invoice.VehicleNumberSnapshot.Trim(), normVehicle, invoice.VehicleNameSnapshot);
+                    }
+
+                    using (var cmd = new SQLiteCommand(@"
+                        UPDATE Invoices SET
+                            InvoiceDate = @date,
+                            CustomerId = @cid,
+                            CustomerNameSnapshot = @cname,
+                            CustomerPhoneSnapshot = @cphone,
+                            NormalizedPhoneSnapshot = @nphone,
+                            CustomerAddressSnapshot = @caddr,
+                            CustomerGstinSnapshot = @cgstin,
+                            VehicleNumberSnapshot = @veh,
+                            NormalizedVehicleSnapshot = @nveh,
+                            VehicleNameSnapshot = @vehName,
+                            KilometersSnapshot = @kms,
+                            Subtotal = @sub,
+                            DiscountTotal = @discTot,
+                            InvoiceDiscountPercent = @invDiscPct,
+                            InvoiceDiscountAmount = @invDiscAmt,
+                            PaidServiceAmount = @paidSvc,
+                            TaxTotal = @taxTot,
+                            GrandTotal = @grandTot,
+                            AmountPaid = @paid,
+                            BalanceDue = @bal,
+                            PaymentMode = @pmode,
+                            Notes = @notes,
+                            PlaceOfSupply = @pos,
+                            IsInterState = @interState,
+                            BillType = @billType,
+                            UpdatedAt = @now
+                        WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                        cmd.Parameters.AddWithValue("@date", invoice.InvoiceDate.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@cid", invoice.CustomerId.HasValue ? (object)invoice.CustomerId.Value : DBNull.Value);
+                        cmd.Parameters.AddWithValue("@cname", invoice.CustomerNameSnapshot.Trim());
+                        cmd.Parameters.AddWithValue("@cphone", (invoice.CustomerPhoneSnapshot ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@nphone", normPhone);
+                        cmd.Parameters.AddWithValue("@caddr", (invoice.CustomerAddressSnapshot ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@cgstin", (invoice.CustomerGstinSnapshot ?? string.Empty).Trim().ToUpperInvariant());
+                        cmd.Parameters.AddWithValue("@veh", (invoice.VehicleNumberSnapshot ?? string.Empty).Trim().ToUpperInvariant());
+                        cmd.Parameters.AddWithValue("@nveh", normVehicle);
+                        cmd.Parameters.AddWithValue("@vehName", (invoice.VehicleNameSnapshot ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@kms", (invoice.KilometersSnapshot ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@sub", Convert.ToDouble(invoice.Subtotal, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@discTot", Convert.ToDouble(invoice.DiscountTotal, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@invDiscPct", Convert.ToDouble(invoice.InvoiceDiscountPercent, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@invDiscAmt", Convert.ToDouble(invoice.InvoiceDiscountAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@paidSvc", Convert.ToDouble(invoice.PaidServiceAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@taxTot", Convert.ToDouble(invoice.TaxTotal, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@grandTot", Convert.ToDouble(invoice.GrandTotal, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@paid", Convert.ToDouble(invoice.AmountPaid, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@bal", Convert.ToDouble(invoice.BalanceDue, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@pmode", string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode);
+                        cmd.Parameters.AddWithValue("@notes", (invoice.Notes ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@pos", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply.Trim());
+                        cmd.Parameters.AddWithValue("@interState", invoice.IsInterState ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@billType", (int)invoice.BillType);
+                        cmd.Parameters.AddWithValue("@now", nowUtc);
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var del = new SQLiteCommand("DELETE FROM InvoiceItems WHERE InvoiceId = @id;", conn, tx))
+                    {
+                        del.Parameters.AddWithValue("@id", invoice.InvoiceId);
+                        del.ExecuteNonQuery();
+                    }
+
+                    InsertInvoiceItems(conn, tx, invoice, settings, nowUtc);
+
+                    AuditRepository.Log(conn, tx, "EditInvoice", "Invoice", invoice.InvoiceNumber,
+                        $"Variant={invoice.BillType}, Total={invoice.GrandTotal:0.00}, Items={invoice.Items.Count}", actingUser);
+
+                    tx.Commit();
+                }
+            }
+
+            return GetById(invoice.InvoiceId);
+        }
+
+        private static void InsertInvoiceItems(SQLiteConnection conn, SQLiteTransaction tx, Invoice invoice, BusinessSettings settings, string nowUtc)
+        {
+            using (var itemCmd = new SQLiteCommand(@"
+                INSERT INTO InvoiceItems (
+                    InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
+                    Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
+                    TaxRate, TaxAmount, LineTotal
+                ) VALUES (
+                    @invId, @itemId, @code, @desc, @hsn,
+                    @qty, @unit, @price, @discPct, @discAmt,
+                    @taxRate, @taxAmt, @lineTot
+                );
+                SELECT last_insert_rowid();", conn, tx))
+            {
+                foreach (var line in invoice.Items)
+                {
+                    itemCmd.Parameters.Clear();
+                    itemCmd.Parameters.AddWithValue("@invId", invoice.InvoiceId);
+                    itemCmd.Parameters.AddWithValue("@itemId", line.ItemId.HasValue ? (object)line.ItemId.Value : DBNull.Value);
+                    itemCmd.Parameters.AddWithValue("@code", (line.ItemCodeSnapshot ?? string.Empty).Trim());
+                    itemCmd.Parameters.AddWithValue("@desc", (line.DescriptionSnapshot ?? string.Empty).Trim());
+                    itemCmd.Parameters.AddWithValue("@hsn", (line.HsnSacSnapshot ?? string.Empty).Trim());
+                    itemCmd.Parameters.AddWithValue("@qty", Convert.ToDouble(line.Quantity, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@unit", string.IsNullOrWhiteSpace(line.Unit) ? "Pcs" : line.Unit.Trim());
+                    itemCmd.Parameters.AddWithValue("@price", Convert.ToDouble(line.UnitPrice, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@discPct", Convert.ToDouble(line.DiscountPercent, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@discAmt", Convert.ToDouble(line.DiscountAmount, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@taxRate", Convert.ToDouble(line.TaxRate, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@taxAmt", Convert.ToDouble(line.TaxAmount, CultureInfo.InvariantCulture));
+                    itemCmd.Parameters.AddWithValue("@lineTot", Convert.ToDouble(line.LineTotal, CultureInfo.InvariantCulture));
+                    line.InvoiceId = invoice.InvoiceId;
+                    line.InvoiceItemId = Convert.ToInt64(itemCmd.ExecuteScalar());
+
+                    if (settings.EnableStockTracking && line.ItemId.HasValue)
+                    {
+                        AdjustItemStock(conn, tx, line.ItemId.Value, -line.Quantity, nowUtc);
+                    }
+                }
+            }
         }
 
         public Invoice GetById(long invoiceId)

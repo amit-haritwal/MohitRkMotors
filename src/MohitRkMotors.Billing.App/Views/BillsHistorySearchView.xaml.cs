@@ -272,7 +272,32 @@ namespace MohitRkMotors.Billing.App.Views
 
             var detail = new InvoiceDetailWindow(fullInvoice, _ctx) { Owner = _shell };
             detail.ShowDialog();
+            if (detail.EditRequested)
+            {
+                _shell.NavigateEditInvoice(fullInvoice);
+                return;
+            }
             LoadBills(showSuggestions: false);
+        }
+
+        private void EditSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = GetSelectedInvoices();
+            if (selected.Count != 1)
+            {
+                MessageBox.Show("Please select exactly one bill to edit.", "Edit Bill", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var fullInvoice = _ctx.InvoiceRepo.GetById(selected[0].InvoiceId);
+            if (fullInvoice == null) return;
+            if (fullInvoice.Status == InvoiceStatus.Cancelled)
+            {
+                MessageBox.Show("Cancelled bills cannot be edited. Open the bill and Uncancel it first.", "Cancelled Bill", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _shell.NavigateEditInvoice(fullInvoice);
         }
 
         private void ExportSelected_Click(object sender, RoutedEventArgs e)

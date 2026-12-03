@@ -62,7 +62,8 @@
                     </Grid>
 
                     <StackPanel Grid.Column="6" Orientation="Horizontal">
-                        <Button Content="Open / Print" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="OpenSelected_Click" />
+                        <Button Content="Open / Manage" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="OpenSelected_Click" />
+                        <Button Content="Edit Bill" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="EditSelected_Click" />
                         <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="ExportSelected_Click" />
                         <Button Content="Export Excel" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="ExportExcelSelected_Click" />
                         <Button Content="Delete" Style="{StaticResource DangerButton}" Click="DeleteSelected_Click" />

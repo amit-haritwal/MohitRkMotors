@@ -19,6 +19,7 @@ namespace MohitRkMotors.Billing.App.Views
         private Invoice _invoice;
         private readonly AppContextService _ctx;
         private readonly bool _isUiReady;
+        public bool EditRequested { get; private set; }
 
         public InvoiceDetailWindow(Invoice invoice, AppContextService ctx)
         {
@@ -30,7 +31,6 @@ namespace MohitRkMotors.Billing.App.Views
             SelectPaperSize(_ctx.Settings.PaperSize);
             _isUiReady = true;
             RefreshView();
-            Loaded += (s, e) => PreviewViewer.FitToWidth();
         }
 
         private void SelectPaperSize(PaperSizeOption size)
@@ -89,8 +89,6 @@ namespace MohitRkMotors.Billing.App.Views
         private void PaperSizeSelectorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_isUiReady) return;
-            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, BuildEffectiveSettings());
-            PreviewViewer.FitToWidth();
         }
 
         private void LoadPrinters()
@@ -124,10 +122,14 @@ namespace MohitRkMotors.Billing.App.Views
         private void RefreshView()
         {
             TitleText.Text = $"{(_invoice.BillType == BillType.Estimate ? "Estimate" : "GST Invoice")} #{_invoice.InvoiceNumber} — {_invoice.CustomerNameSnapshot}";
-            StatusBadgeText.Text = $"[{_invoice.Status}] (Print Preview)";
-            PreviewViewer.Document = InvoiceDocumentBuilder.BuildFixedDocument(_invoice, BuildEffectiveSettings());
+            StatusBadgeText.Text = $"[{_invoice.Status}]";
 
             var cur = _ctx.Settings.CurrencySymbol;
+            BillHeaderSummaryText.Text = $"Customer: {_invoice.CustomerNameSnapshot}   |   Phone: {_invoice.CustomerPhoneSnapshot}   |   Vehicle: {_invoice.VehicleNumberSnapshot} ({_invoice.VehicleNameSnapshot})";
+            BillSubSummaryText.Text = $"Bill Date: {_invoice.InvoiceDate:dd-MM-yyyy hh:mm tt}   |   Variant: {(_invoice.BillType == BillType.Estimate ? "Kachha / Estimate (Non-GST)" : "GST Tax Invoice (Pakka)")}   |   Notes: {_invoice.Notes}";
+            ItemsSummaryGrid.ItemsSource = _invoice.Items;
+            BillTotalsFooterText.Text = $"Subtotal: {cur}{_invoice.Subtotal:0.00}   |   Discount: {cur}{_invoice.DiscountTotal + _invoice.InvoiceDiscountAmount:0.00}   |   Tax: {cur}{_invoice.TaxTotal:0.00}   |   Paid Service: {cur}{_invoice.PaidServiceAmount:0.00}   |   Grand Total: {cur}{_invoice.GrandTotal:0.00}";
+
             PaymentSummaryText.Text =
                 $"Grand Total: {cur}{_invoice.GrandTotal:0.00}\nPaid: {cur}{_invoice.AmountPaid:0.00}   |   Balance Due: {cur}{_invoice.BalanceDue:0.00}";
 
@@ -161,6 +163,7 @@ namespace MohitRkMotors.Billing.App.Views
             var isCancelled = _invoice.Status == InvoiceStatus.Cancelled;
             CancelBillBtn.Content = isCancelled ? "Uncancel Bill" : "Cancel Bill";
             CancelBillBtn.IsEnabled = true;
+            EditBillBtn.IsEnabled = !isCancelled;
             MarkFullPaidBtn.IsEnabled = !isCancelled && _invoice.BalanceDue > 0.009m;
             MarkUnpaidBtn.IsEnabled = !isCancelled && _invoice.AmountPaid > 0.009m;
             AddPaymentBtn.IsEnabled = !isCancelled;
@@ -173,6 +176,27 @@ namespace MohitRkMotors.Billing.App.Views
             CreditNotesList.ItemsSource = _ctx.InvoiceRepo.GetCreditNotesForInvoice(_invoice.InvoiceId)
                 .Select(c => $"{c.CreditNoteNumber}  {cur}{c.Amount:0.00} — {c.Reason}")
                 .ToList();
+        }
+
+        private void OpenSystemPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var tempPdf = Path.Combine(Path.GetTempPath(), $"RKMotors_{_invoice.InvoiceNumber.Replace('/', '-')}_{DateTime.Now:yyyyMMddHHmmss}.pdf");
+                InvoicePdfExporter.ExportToPdf(_invoice, BuildEffectiveSettings(), tempPdf);
+                Process.Start(new ProcessStartInfo(tempPdf) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _ctx.Logger.LogError("OpenSystemPdf", ex);
+                MessageBox.Show($"Could not open PDF in system viewer: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void EditBill_Click(object sender, RoutedEventArgs e)
+        {
+            EditRequested = true;
+            Close();
         }
 
         private void PrintDirect_Click(object sender, RoutedEventArgs e)

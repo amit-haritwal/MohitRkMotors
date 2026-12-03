@@ -18,6 +18,7 @@ namespace MohitRkMotors.Billing.App.Views
 {
     public class EditableInvoiceLine : ObservableObject
     {
+        private int _serialNumber;
         private string _itemCodeSnapshot = string.Empty;
         private string _descriptionSnapshot = string.Empty;
         private string _hsnSacSnapshot = string.Empty;
@@ -32,6 +33,12 @@ namespace MohitRkMotors.Billing.App.Views
 
         public long? ItemId { get; set; }
         public decimal CatalogTaxRate { get; set; }
+
+        public int SerialNumber
+        {
+            get => _serialNumber;
+            set => SetProperty(ref _serialNumber, value);
+        }
 
         public string ItemCodeSnapshot
         {
@@ -110,8 +117,10 @@ namespace MohitRkMotors.Billing.App.Views
         private bool _isAddingFromPicker;
         private bool _isFillingProfile;
         private bool _isSaved;
+        private long? _editingInvoiceId;
+        private string _editingInvoiceNumber;
 
-        public NewInvoiceView(AppContextService ctx, MainWindow shell)
+        public NewInvoiceView(AppContextService ctx, MainWindow shell, Invoice editingInvoice = null)
         {
             _ctx = ctx;
             _shell = shell;
@@ -120,6 +129,11 @@ namespace MohitRkMotors.Billing.App.Views
 
             LinesGrid.ItemsSource = _lines;
             LoadInitialState();
+
+            if (editingInvoice != null)
+            {
+                LoadEditingInvoice(editingInvoice);
+            }
         }
 
         private void LoadInitialState()
@@ -153,8 +167,90 @@ namespace MohitRkMotors.Billing.App.Views
         private void BillTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_isUiReady) return;
-            var date = InvoiceDatePicker?.SelectedDate ?? DateTime.Today;
-            InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, date, GetSelectedBillType());
+            if (_editingInvoiceId.HasValue)
+            {
+                InvoiceNumberText.Text = _editingInvoiceNumber;
+            }
+            else
+            {
+                var date = InvoiceDatePicker?.SelectedDate ?? DateTime.Today;
+                InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, date, GetSelectedBillType());
+            }
+            ApplyBillVariantVisibility();
+            RecalculateTotals();
+        }
+
+        private void LoadEditingInvoice(Invoice inv)
+        {
+            _isRecalculating = true;
+            try
+            {
+                _editingInvoiceId = inv.InvoiceId;
+                _editingInvoiceNumber = inv.InvoiceNumber;
+
+                BillTypeCombo.SelectedIndex = inv.BillType == BillType.TaxInvoice ? 1 : 0;
+                InvoiceNumberText.Text = inv.InvoiceNumber;
+                InvoiceDatePicker.SelectedDate = inv.InvoiceDate.Date;
+
+                CustomerNameBox.Text = inv.CustomerNameSnapshot ?? string.Empty;
+                PhoneBox.Text = inv.CustomerPhoneSnapshot ?? string.Empty;
+                VehicleBox.Text = inv.VehicleNumberSnapshot ?? string.Empty;
+                VehicleNameBox.Text = inv.VehicleNameSnapshot ?? string.Empty;
+                KilometersBox.Text = inv.KilometersSnapshot ?? string.Empty;
+                AddressBox.Text = inv.CustomerAddressSnapshot ?? string.Empty;
+                CustomerGstinBox.Text = inv.CustomerGstinSnapshot ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(inv.PlaceOfSupply))
+                    PlaceOfSupplyCombo.Text = inv.PlaceOfSupply;
+                InterStateCheck.IsChecked = inv.IsInterState;
+                NotesBox.Text = inv.Notes ?? string.Empty;
+
+                InvoiceDiscountBox.Text = inv.InvoiceDiscountPercent.ToString("0.##", CultureInfo.InvariantCulture);
+                PaidServiceBox.Text = inv.PaidServiceAmount.ToString("0.##", CultureInfo.InvariantCulture);
+                AmountPaidBox.Text = inv.AmountPaid.ToString("0.##", CultureInfo.InvariantCulture);
+
+                foreach (ComboBoxItem item in PaymentModeCombo.Items)
+                {
+                    if (string.Equals(item.Content?.ToString(), inv.PaymentMode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        PaymentModeCombo.SelectedItem = item;
+                        break;
+                    }
+                }
+
+                if (inv.AmountPaid <= 0.009m)
+                    PaymentQuickCombo.SelectedIndex = 0;
+                else if (inv.BalanceDue <= 0.009m)
+                    PaymentQuickCombo.SelectedIndex = 1;
+                else
+                    PaymentQuickCombo.SelectedIndex = 2;
+
+                _lines.Clear();
+                foreach (var item in inv.Items)
+                {
+                    AddLineInternal(new EditableInvoiceLine
+                    {
+                        ItemId = item.ItemId,
+                        ItemCodeSnapshot = item.ItemCodeSnapshot ?? string.Empty,
+                        DescriptionSnapshot = item.DescriptionSnapshot ?? string.Empty,
+                        HsnSacSnapshot = item.HsnSacSnapshot ?? string.Empty,
+                        Quantity = item.Quantity,
+                        Unit = string.IsNullOrWhiteSpace(item.Unit) ? "Pcs" : item.Unit,
+                        UnitPrice = item.UnitPrice,
+                        DiscountPercent = item.DiscountPercent,
+                        TaxRate = item.TaxRate,
+                        CatalogTaxRate = item.TaxRate
+                    });
+                }
+
+                SaveBtn.Content = "Update Bill";
+                SavePrintBtn.Content = "Update & Print";
+                SaveAndNewBtn.Visibility = Visibility.Collapsed;
+            }
+            finally
+            {
+                _isRecalculating = false;
+            }
+
             ApplyBillVariantVisibility();
             RecalculateTotals();
         }
@@ -476,6 +572,15 @@ namespace MohitRkMotors.Billing.App.Views
         {
             line.PropertyChanged += Line_PropertyChanged;
             _lines.Add(line);
+            RenumberSerials();
+        }
+
+        private void RenumberSerials()
+        {
+            for (var i = 0; i < _lines.Count; i++)
+            {
+                _lines[i].SerialNumber = i + 1;
+            }
         }
 
         private void Line_PropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -496,6 +601,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 line.PropertyChanged -= Line_PropertyChanged;
                 _lines.Remove(line);
+                RenumberSerials();
                 RecalculateTotals();
             }
         }
@@ -529,7 +635,8 @@ namespace MohitRkMotors.Billing.App.Views
 
             var invoice = new Invoice
             {
-                InvoiceNumber = string.IsNullOrWhiteSpace(CustomBillNoBox?.Text) ? null : CustomBillNoBox.Text.Trim(),
+                InvoiceId = _editingInvoiceId ?? 0,
+                InvoiceNumber = _editingInvoiceNumber,
                 InvoiceDate = invoiceDateTime,
                 BillType = billType,
                 CustomerNameSnapshot = CustomerNameBox.Text?.Trim() ?? string.Empty,
@@ -702,7 +809,9 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                var saved = _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings);
+                var saved = _editingInvoiceId.HasValue
+                    ? _ctx.InvoiceRepo.UpdateInvoice(invoice, _ctx.Settings)
+                    : _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings);
                 _isSaved = true;
 
                 if (_ctx.Settings.AutoSavePdfOnInvoiceSave)
@@ -714,7 +823,7 @@ namespace MohitRkMotors.Billing.App.Views
                     InvoicePdfExporter.ExportToPdf(saved, _ctx.Settings, pdfPath);
                 }
 
-                _shell.SetStatus($"Saved Bill {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
+                _shell.SetStatus($"{(_editingInvoiceId.HasValue ? "Updated" : "Saved")} Bill {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
                 return saved;
             }
             catch (Exception ex)
@@ -740,8 +849,10 @@ namespace MohitRkMotors.Billing.App.Views
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                var detail = new InvoiceDetailWindow(saved, _ctx) { Owner = _shell };
-                detail.ShowDialog();
+                if (InvoiceDocumentBuilder.PrintInvoice(saved, _ctx.Settings, showDialog: true))
+                {
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", saved.InvoiceNumber, $"Printed via native OS dialog ({_ctx.Settings.PaperSize})");
+                }
                 _shell.NavigateHome();
             }
         }
@@ -754,6 +865,16 @@ namespace MohitRkMotors.Billing.App.Views
                 MessageBox.Show($"Bill {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
                 _shell.NavigateNewInvoice();
             }
+        }
+
+        private void ShrinkLinesGrid_Click(object sender, RoutedEventArgs e)
+        {
+            LinesTableBorder.Height = Math.Max(200, LinesTableBorder.Height - 90);
+        }
+
+        private void ExpandLinesGrid_Click(object sender, RoutedEventArgs e)
+        {
+            LinesTableBorder.Height = Math.Min(900, LinesTableBorder.Height + 90);
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
