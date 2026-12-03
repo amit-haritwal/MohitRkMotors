@@ -265,7 +265,7 @@ namespace MohitRkMotors.Billing.Core.Data
 
             var nowUtc = DateTime.UtcNow.ToString("o");
             var normPhone = NormalizationHelper.NormalizePhone(invoice.CustomerPhoneSnapshot);
-            var normVehicle = NormalizationHelper.NormalizeVehicle(invoice.VehicleNumberSnapshot);
+            var normVehicle = NormalizationHelper.NormalizeVehicleRegistration(invoice.VehicleNumberSnapshot);
 
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
             {
