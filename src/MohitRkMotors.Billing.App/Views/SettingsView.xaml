@@ -7,9 +7,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TabControl Grid.Row="0" Background="Transparent" BorderThickness="0">
-            <!-- TAB 1: Business & GST -->
-            <TabItem Header="Business &amp; GST" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+        <TabControl x:Name="SettingsTabs" Grid.Row="0" Background="Transparent" BorderThickness="0">
+            <!-- TAB 1: Business & GST (Admin Only) -->
+            <TabItem x:Name="BusinessGstTab" Header="Business &amp; GST" Padding="14,7" FontSize="13" FontWeight="SemiBold">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,10">
                     <StackPanel>
                         <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
@@ -48,16 +48,9 @@
                                         <TextBox x:Name="TaglineBox" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                    <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
                                         <TextBlock Text="Top Invocation (e.g. || Shri Ganeshay Namah ||)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <TextBox x:Name="InvocationBox" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Row="2" Grid.Column="2">
-                                        <TextBlock Text="Default Bill Variant" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                        <ComboBox x:Name="DefaultBillTypeCombo">
-                                            <ComboBoxItem Content="Kachha Bill / Estimate (Non-GST)" Tag="Estimate" />
-                                            <ComboBoxItem Content="GST Tax Invoice (Pakka)" Tag="TaxInvoice" />
-                                        </ComboBox>
                                     </StackPanel>
 
                                     <StackPanel Grid.Row="4" Grid.Column="0">
@@ -126,13 +119,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 2: Billing, Tax & Print -->
-            <TabItem Header="Billing, Tax &amp; Print" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+            <!-- TAB 2: Billing, Tax & Print (Open to Everyone) -->
+            <TabItem x:Name="BillingPrintTab" Header="Billing, Tax &amp; Print" Padding="14,7" FontSize="13" FontWeight="SemiBold">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,10">
                     <StackPanel>
-                        <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                        <Border x:Name="AdminNumberingBorder" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Numbering, Tax &amp; Print Configuration" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+                                <TextBlock Text="Bill Numbering &amp; Sequences (Admin)" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -142,14 +135,6 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="10" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="10" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="10" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
@@ -174,37 +159,61 @@
                                         <TextBox x:Name="NextGstSeqBox" />
                                     </StackPanel>
                                     <CheckBox x:Name="GstFyResetCheck" Grid.Row="2" Grid.Column="4" Content="Reset GST by FY" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
 
-                                    <StackPanel Grid.Row="4" Grid.Column="0">
+                        <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Billing, Tax &amp; Printer Defaults" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
                                         <TextBlock Text="Currency Symbol" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <TextBox x:Name="CurrencyBox" />
                                     </StackPanel>
-                                    <StackPanel Grid.Row="4" Grid.Column="2">
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
                                         <TextBlock Text="Date Format" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <TextBox x:Name="DateFormatBox" />
                                     </StackPanel>
-                                    <StackPanel Grid.Row="4" Grid.Column="4">
+                                    <StackPanel Grid.Row="0" Grid.Column="4">
                                         <TextBlock Text="Default Tax Rate (%)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <TextBox x:Name="DefaultTaxBox" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="6" Grid.Column="0">
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
                                         <TextBlock Text="Tax Mode" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="TaxModeCombo">
                                             <ComboBoxItem Content="Tax Exclusive (Add Tax)" Tag="Exclusive" />
                                             <ComboBoxItem Content="Tax Inclusive (Included in Rate)" Tag="Inclusive" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <StackPanel Grid.Row="6" Grid.Column="2">
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
                                         <TextBlock Text="Discount Stage" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="DiscountStageCombo">
                                             <ComboBoxItem Content="Discount Before Tax" Tag="BeforeTax" />
                                             <ComboBoxItem Content="Discount After Tax" Tag="AfterTax" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <CheckBox x:Name="RoundRupeeCheck" Grid.Row="6" Grid.Column="4" Content="Round Grand Total to Whole Rupee" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                                    <CheckBox x:Name="RoundRupeeCheck" Grid.Row="2" Grid.Column="4" Content="Round Grand Total to Whole Rupee" VerticalAlignment="Bottom" Margin="0,0,0,8" />
 
-                                    <StackPanel Grid.Row="8" Grid.Column="0">
+                                    <StackPanel Grid.Row="4" Grid.Column="0">
                                         <TextBlock Text="Paper Size" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="PaperSizeCombo">
                                             <ComboBoxItem Content="A3 (297x420mm)" Tag="A3" />
@@ -222,20 +231,27 @@
                                             <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <StackPanel Grid.Row="8" Grid.Column="2">
+                                    <StackPanel Grid.Row="4" Grid.Column="2">
                                         <TextBlock Text="Default Windows Printer" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="PrinterCombo" IsEditable="True" />
                                     </StackPanel>
-                                    <CheckBox x:Name="PaymentTrackingCheck" Grid.Row="8" Grid.Column="4" Content="Show Paid / Balance Due on Bill" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                                    <CheckBox x:Name="PaymentTrackingCheck" Grid.Row="4" Grid.Column="4" Content="Show Paid / Balance Due on Bill" VerticalAlignment="Bottom" Margin="0,0,0,8" />
 
-                                    <StackPanel Grid.Row="10" Grid.Column="0">
+                                    <StackPanel Grid.Row="6" Grid.Column="0">
+                                        <TextBlock Text="Default Bill Variant" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="DefaultBillTypeCombo">
+                                            <ComboBoxItem Content="Kachha Bill / Estimate (Non-GST)" Tag="Estimate" />
+                                            <ComboBoxItem Content="GST Tax Invoice (Pakka)" Tag="TaxInvoice" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="6" Grid.Column="2">
                                         <TextBlock Text="Default Payment Status (New Bill)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="DefaultPaymentStatusCombo">
                                             <ComboBoxItem Content="Unpaid (₹0)" Tag="Unpaid" />
                                             <ComboBoxItem Content="100% Paid" Tag="Full" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <StackPanel Grid.Row="10" Grid.Column="2">
+                                    <StackPanel Grid.Row="6" Grid.Column="4">
                                         <TextBlock Text="Default Payment Mode (New Bill)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                                         <ComboBox x:Name="DefaultPaymentModeCombo">
                                             <ComboBoxItem Content="Cash" />
@@ -248,7 +264,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
+                        <Border x:Name="AdminFoldersBorder" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock Text="Folders, Terms &amp; Automation" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
                                 <TextBlock Text="Backup Folder" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
@@ -273,8 +289,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 3: Status, Printer Test & Security -->
-            <TabItem Header="Status, Printer Test &amp; Security" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+            <!-- TAB 3: Status, Printer Test & Security (Admin Only) -->
+            <TabItem x:Name="AdminStatusTab" Header="Status, Printer Test &amp; Security" Padding="14,7" FontSize="13" FontWeight="SemiBold">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,10">
                     <StackPanel>
                         <!-- System & Database Status -->
@@ -335,7 +351,8 @@
         </TabControl>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0">
-            <Button Content="Save All Settings" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+            <Button Content="Save Settings" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+            <Button x:Name="UnlockAdminBtn" Content="Unlock Admin Settings (Business, GST &amp; Security)" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="UnlockAdmin_Click" />
         </StackPanel>
     </Grid>
 </UserControl>

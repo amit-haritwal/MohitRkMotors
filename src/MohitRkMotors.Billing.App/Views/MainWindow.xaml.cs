@@ -26,7 +26,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 NavHomeBtn, NavNewInvoiceBtn, NavBillsSearchBtn,
                 NavItemsBtn, NavCustomersBtn, NavSalaryBtn, NavReportsBtn,
-                NavBackupBtn, NavAppStatusBtn
+                NavBackupBtn, NavSettingsBtn, NavAppStatusBtn
             };
             RefreshShellHeader();
             NavigateHome();
@@ -162,14 +162,14 @@ namespace MohitRkMotors.Billing.App.Views
             return authDialog.ShowDialog() == true;
         }
 
-        public void NavigateSettings()
+        public void NavigateSettings(bool adminUnlocked = false)
         {
-            if (!VerifyAdminAccess("open Settings & System Status"))
+            if (adminUnlocked && !VerifyAdminAccess("open Admin Settings (Business, GST & Security)"))
                 return;
 
-            HighlightActiveNav(null);
-            MainContent.Content = new SettingsView(_ctx, this);
-            SetStatus("Protected Settings & System Status");
+            HighlightActiveNav(NavSettingsBtn);
+            MainContent.Content = new SettingsView(_ctx, this, adminUnlocked);
+            SetStatus(adminUnlocked ? "Admin Settings Unlocked" : "Billing, Tax & Printer Settings");
         }
 
         private void NavHome_Click(object sender, RoutedEventArgs e) => NavigateHome();
@@ -180,6 +180,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavSalary_Click(object sender, RoutedEventArgs e) => NavigateSalary();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
         private void NavBackup_Click(object sender, RoutedEventArgs e) => NavigateBackup();
+        private void NavSettings_Click(object sender, RoutedEventArgs e) => NavigateSettings(adminUnlocked: false);
         private void NavAppStatus_Click(object sender, RoutedEventArgs e) => NavigateAppStatus();
 
         private void PortfolioLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
@@ -196,7 +197,7 @@ namespace MohitRkMotors.Billing.App.Views
         {
             if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.S)
             {
-                NavigateSettings();
+                NavigateSettings(adminUnlocked: true);
                 e.Handled = true;
             }
             else if (Keyboard.Modifiers == ModifierKeys.Control)

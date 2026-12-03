@@ -17,16 +17,44 @@ namespace MohitRkMotors.Billing.App.Views
     {
         private readonly AppContextService _ctx;
         private readonly MainWindow _shell;
+        private bool _isAdminUnlocked;
 
-        public SettingsView(AppContextService ctx, MainWindow shell)
+        public SettingsView(AppContextService ctx, MainWindow shell, bool adminUnlocked = false)
         {
             _ctx = ctx;
             _shell = shell;
+            _isAdminUnlocked = adminUnlocked;
             InitializeComponent();
             StateCombo.ItemsSource = IndianStates.All;
             LoadPrinters();
             LoadSettings();
             LoadStatusPanel();
+            ApplyAccessMode();
+        }
+
+        private void ApplyAccessMode()
+        {
+            var vis = _isAdminUnlocked ? Visibility.Visible : Visibility.Collapsed;
+            BusinessGstTab.Visibility = vis;
+            AdminStatusTab.Visibility = vis;
+            AdminNumberingBorder.Visibility = vis;
+            AdminFoldersBorder.Visibility = vis;
+            UnlockAdminBtn.Visibility = _isAdminUnlocked ? Visibility.Collapsed : Visibility.Visible;
+
+            if (!_isAdminUnlocked)
+            {
+                SettingsTabs.SelectedItem = BillingPrintTab;
+            }
+        }
+
+        private void UnlockAdmin_Click(object sender, RoutedEventArgs e)
+        {
+            if (_shell.VerifyAdminAccess("unlock Business, GST & Security settings"))
+            {
+                _isAdminUnlocked = true;
+                ApplyAccessMode();
+                _shell.SetStatus("Admin Settings Unlocked");
+            }
         }
 
         private void LoadPrinters()
@@ -263,61 +291,101 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (!int.TryParse(NextSeqBox.Text, out var nextSeq) || nextSeq < 1)
-            {
-                MessageBox.Show("Next estimate sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (!int.TryParse(NextGstSeqBox.Text, out var nextGstSeq) || nextGstSeq < 1)
-            {
-                MessageBox.Show("Next GST invoice sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (!int.TryParse(BackupRetentionBox.Text, out var retention) || retention < 1)
-            {
-                MessageBox.Show("Backup retention count must be at least 1.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
             if (!decimal.TryParse(DefaultTaxBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var defaultTax) || defaultTax < 0 || defaultTax > 100)
             {
                 MessageBox.Show("Default tax rate must be between 0 and 100.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var gstin = GstinBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
-            if (!string.IsNullOrEmpty(gstin) && !IndianStates.IsValidGstinFormat(gstin))
+            var s = _ctx.Settings;
+
+            if (_isAdminUnlocked)
             {
-                var proceed = MessageBox.Show(
-                    "The Business GSTIN does not match standard 15-character GSTIN format (e.g. 08AAAAA0000A1Z5). Save anyway?",
-                    "GSTIN Format Check",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (proceed != MessageBoxResult.Yes) return;
+                if (!int.TryParse(NextSeqBox.Text, out var nextSeq) || nextSeq < 1)
+                {
+                    MessageBox.Show("Next estimate sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (!int.TryParse(NextGstSeqBox.Text, out var nextGstSeq) || nextGstSeq < 1)
+                {
+                    MessageBox.Show("Next GST invoice sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (!int.TryParse(BackupRetentionBox.Text, out var retention) || retention < 1)
+                {
+                    MessageBox.Show("Backup retention count must be at least 1.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                var gstin = GstinBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
+                if (!string.IsNullOrEmpty(gstin) && !IndianStates.IsValidGstinFormat(gstin))
+                {
+                    var proceed = MessageBox.Show(
+                        "The Business GSTIN does not match standard 15-character GSTIN format (e.g. 08AAAAA0000A1Z5). Save anyway?",
+                        "GSTIN Format Check",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (proceed != MessageBoxResult.Yes) return;
+                }
+
+                s.BusinessName = string.IsNullOrWhiteSpace(BusinessNameBox.Text) ? "R. K. Motors" : BusinessNameBox.Text.Trim();
+                s.BusinessTagline = TaglineBox.Text?.Trim() ?? string.Empty;
+                s.InvocationText = InvocationBox.Text?.Trim() ?? string.Empty;
+                s.LeftContactName = LeftContactNameBox.Text?.Trim() ?? string.Empty;
+                s.LeftContactPhone = LeftContactPhoneBox.Text?.Trim() ?? string.Empty;
+                s.RightContactName = RightContactNameBox.Text?.Trim() ?? string.Empty;
+                s.RightContactPhone = RightContactPhoneBox.Text?.Trim() ?? string.Empty;
+                s.Phone = PhoneBox.Text?.Trim() ?? string.Empty;
+                s.Email = EmailBox.Text?.Trim() ?? string.Empty;
+                s.Address = AddressBox.Text?.Trim() ?? string.Empty;
+                s.GSTIN = gstin;
+                s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateCombo.Text) ? "08-Rajasthan" : StateCombo.Text.Trim();
+                s.DefaultServiceSacCode = string.IsNullOrWhiteSpace(DefaultSacBox.Text) ? "9987" : DefaultSacBox.Text.Trim();
+                s.LogoPath = LogoPathBox.Text?.Trim() ?? string.Empty;
+
+                s.InvoicePrefix = PrefixBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
+                s.NextInvoiceSequence = nextSeq;
+                s.ResetSequenceByFinancialYear = FyResetCheck.IsChecked == true;
+                s.GstInvoicePrefix = string.IsNullOrWhiteSpace(GstPrefixBox.Text) ? "RKM" : GstPrefixBox.Text.Trim().ToUpperInvariant();
+                s.NextGstInvoiceSequence = nextGstSeq;
+                s.ResetGstSequenceByFinancialYear = GstFyResetCheck.IsChecked == true;
+
+                s.BackupFolder = BackupFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultBackupDirectory;
+                s.PermanentPdfFolder = PdfFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultPdfDirectory;
+                s.AutoSavePdfOnInvoiceSave = AutoPdfCheck.IsChecked == true;
+                s.TermsAndConditions = TermsBox.Text?.Trim() ?? string.Empty;
+                s.EnableStockTracking = StockTrackingCheck.IsChecked == true;
+                s.AutoDailyBackupEnabled = AutoDailyBackupCheck.IsChecked == true;
+                s.AutoBackupRetentionCount = retention;
+
+                s.DeviceLockEnabled = DeviceLockCheck.IsChecked == true;
+                if (!string.IsNullOrEmpty(NewAdminPwdBox.Password))
+                {
+                    if (NewAdminPwdBox.Password.Length < 4)
+                    {
+                        MessageBox.Show("Admin Password must be at least 4 characters.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    s.AdminPasswordHash = SecurityHelper.HashSecret(NewAdminPwdBox.Password);
+                    NewAdminPwdBox.Clear();
+                }
+
+                var requirePin = RequirePinCheck.IsChecked == true;
+                if (!string.IsNullOrEmpty(NewPinBox.Password))
+                {
+                    s.OperatorPinHash = SecurityHelper.HashSecret(NewPinBox.Password);
+                    NewPinBox.Clear();
+                }
+                if (requirePin && string.IsNullOrWhiteSpace(s.OperatorPinHash))
+                {
+                    MessageBox.Show("Please enter a PIN/password before enabling Operator PIN lock.", "PIN Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                s.RequireOperatorPin = requirePin;
             }
 
-            var s = _ctx.Settings;
-            s.BusinessName = string.IsNullOrWhiteSpace(BusinessNameBox.Text) ? "R. K. Motors" : BusinessNameBox.Text.Trim();
-            s.BusinessTagline = TaglineBox.Text?.Trim() ?? string.Empty;
-            s.InvocationText = InvocationBox.Text?.Trim() ?? string.Empty;
+            // Open Billing, Tax, Payment & Printer settings (available to all users)
             s.DefaultBillType = DefaultBillTypeCombo.SelectedIndex == 1 ? BillType.TaxInvoice : BillType.Estimate;
-            s.LeftContactName = LeftContactNameBox.Text?.Trim() ?? string.Empty;
-            s.LeftContactPhone = LeftContactPhoneBox.Text?.Trim() ?? string.Empty;
-            s.RightContactName = RightContactNameBox.Text?.Trim() ?? string.Empty;
-            s.RightContactPhone = RightContactPhoneBox.Text?.Trim() ?? string.Empty;
-            s.Phone = PhoneBox.Text?.Trim() ?? string.Empty;
-            s.Email = EmailBox.Text?.Trim() ?? string.Empty;
-            s.Address = AddressBox.Text?.Trim() ?? string.Empty;
-            s.GSTIN = gstin;
-            s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateCombo.Text) ? "08-Rajasthan" : StateCombo.Text.Trim();
-            s.DefaultServiceSacCode = string.IsNullOrWhiteSpace(DefaultSacBox.Text) ? "9987" : DefaultSacBox.Text.Trim();
-            s.LogoPath = LogoPathBox.Text?.Trim() ?? string.Empty;
-
-            s.InvoicePrefix = PrefixBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
-            s.NextInvoiceSequence = nextSeq;
-            s.ResetSequenceByFinancialYear = FyResetCheck.IsChecked == true;
-            s.GstInvoicePrefix = string.IsNullOrWhiteSpace(GstPrefixBox.Text) ? "RKM" : GstPrefixBox.Text.Trim().ToUpperInvariant();
-            s.NextGstInvoiceSequence = nextGstSeq;
-            s.ResetGstSequenceByFinancialYear = GstFyResetCheck.IsChecked == true;
             s.CurrencySymbol = string.IsNullOrWhiteSpace(CurrencyBox.Text) ? "₹" : CurrencyBox.Text.Trim();
             s.DateFormat = string.IsNullOrWhiteSpace(DateFormatBox.Text) ? "dd-MM-yyyy" : DateFormatBox.Text.Trim();
             s.DefaultTaxRate = defaultTax;
@@ -331,41 +399,8 @@ namespace MohitRkMotors.Billing.App.Views
             s.DefaultPaymentStatus = (DefaultPaymentStatusCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Unpaid";
             s.DefaultPaymentMode = (DefaultPaymentModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash";
 
-            s.BackupFolder = BackupFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultBackupDirectory;
-            s.PermanentPdfFolder = PdfFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultPdfDirectory;
-            s.AutoSavePdfOnInvoiceSave = AutoPdfCheck.IsChecked == true;
-            s.TermsAndConditions = TermsBox.Text?.Trim() ?? string.Empty;
-            s.EnableStockTracking = StockTrackingCheck.IsChecked == true;
-            s.AutoDailyBackupEnabled = AutoDailyBackupCheck.IsChecked == true;
-            s.AutoBackupRetentionCount = retention;
-
-            s.DeviceLockEnabled = DeviceLockCheck.IsChecked == true;
-            if (!string.IsNullOrEmpty(NewAdminPwdBox.Password))
-            {
-                if (NewAdminPwdBox.Password.Length < 4)
-                {
-                    MessageBox.Show("Admin Password must be at least 4 characters.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-                s.AdminPasswordHash = SecurityHelper.HashSecret(NewAdminPwdBox.Password);
-                NewAdminPwdBox.Clear();
-            }
-
-            var requirePin = RequirePinCheck.IsChecked == true;
-            if (!string.IsNullOrEmpty(NewPinBox.Password))
-            {
-                s.OperatorPinHash = SecurityHelper.HashSecret(NewPinBox.Password);
-                NewPinBox.Clear();
-            }
-            if (requirePin && string.IsNullOrWhiteSpace(s.OperatorPinHash))
-            {
-                MessageBox.Show("Please enter a PIN/password before enabling Operator PIN lock.", "PIN Required", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            s.RequireOperatorPin = requirePin;
-
             _ctx.SettingsRepo.Save(s);
-            _ctx.AuditRepo.Log("UpdateSettings", "AppSettings", "Settings", "Updated business, GST, security & print settings");
+            _ctx.AuditRepo.Log("UpdateSettings", "AppSettings", "Settings", _isAdminUnlocked ? "Updated business, GST, security & print settings" : "Updated billing, tax & printer settings");
             _shell.RefreshShellHeader();
             LoadStatusPanel();
             _shell.SetStatus("Settings saved successfully");
