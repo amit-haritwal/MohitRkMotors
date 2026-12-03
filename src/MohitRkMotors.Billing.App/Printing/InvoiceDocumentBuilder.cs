@@ -222,7 +222,8 @@ namespace MohitRkMotors.Billing.App.Printing
                 ticket.CopyCount = Math.Max(1, copies);
                 if (dialog.PrintQueue != null)
                 {
-                    var validated = dialog.PrintQueue.MergeAndValidatePrintTicket(ticket);
+                    var baseTicket = dialog.PrintQueue.UserPrintTicket ?? dialog.PrintQueue.DefaultPrintTicket;
+                    var validated = dialog.PrintQueue.MergeAndValidatePrintTicket(baseTicket, ticket);
                     dialog.PrintTicket = validated.ValidatedPrintTicket ?? ticket;
                 }
                 else
