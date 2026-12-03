@@ -233,6 +233,8 @@ namespace MohitRkMotors.Billing.Core.Data
             Employee emp = null;
             decimal pendingAdv = 0m;
             decimal paidThisMonth = 0m;
+            decimal settledAdvThisMonth = 0m;
+            decimal bonusThisMonth = 0m;
 
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
             {
@@ -257,16 +259,24 @@ namespace MohitRkMotors.Billing.Core.Data
                 }
 
                 using (var cmd = new SQLiteCommand(
-                    "SELECT IFNULL(SUM(AmountPaid), 0) FROM SalaryPayments WHERE EmployeeId = @id AND SalaryMonth = @m;", conn))
+                    "SELECT IFNULL(SUM(AmountPaid), 0), IFNULL(SUM(AdvanceDeducted), 0), IFNULL(SUM(BonusOrOther), 0) FROM SalaryPayments WHERE EmployeeId = @id AND SalaryMonth = @m;", conn))
                 {
                     cmd.Parameters.AddWithValue("@id", employeeId);
                     cmd.Parameters.AddWithValue("@m", salaryMonth ?? DateTime.Today.ToString("yyyy-MM"));
-                    paidThisMonth = Convert.ToDecimal(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        if (r.Read())
+                        {
+                            paidThisMonth = Convert.ToDecimal(r.GetDouble(0), CultureInfo.InvariantCulture);
+                            settledAdvThisMonth = Convert.ToDecimal(r.GetDouble(1), CultureInfo.InvariantCulture);
+                            bonusThisMonth = Convert.ToDecimal(r.GetDouble(2), CultureInfo.InvariantCulture);
+                        }
+                    }
                 }
             }
 
             var suggestedBase = emp.SalaryType == SalaryType.Daily ? emp.BaseSalary * 26m : emp.BaseSalary;
-            var suggestedNet = Math.Max(0m, suggestedBase - pendingAdv - paidThisMonth);
+            var suggestedNet = Math.Max(0m, suggestedBase - pendingAdv - paidThisMonth - settledAdvThisMonth + bonusThisMonth);
             return new EmployeeSalarySummary
             {
                 Employee = emp,

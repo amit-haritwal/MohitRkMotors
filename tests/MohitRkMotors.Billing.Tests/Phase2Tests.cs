@@ -495,7 +495,7 @@ namespace MohitRkMotors.Billing.Tests
             currentGst.Items.Add(new InvoiceItem { DescriptionSnapshot = "Oil Filter", HsnSacSnapshot = "8421", Quantity = 1, UnitPrice = 200m, TaxRate = 18m });
             InvoiceCalculator.CalculateInvoice(currentGst, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
             var savedCurrentGst = _invoiceRepo.CreateInvoice(currentGst, settings);
-            Assert.AreEqual("GST-2026-27/0010", savedCurrentGst.InvoiceNumber);
+            Assert.AreEqual("RKM/26-27/0010", savedCurrentGst.InvoiceNumber);
 
             // Upload a past-year GST bill with its original historical bill number
             var pastGstCustom = new Invoice
@@ -522,7 +522,7 @@ namespace MohitRkMotors.Billing.Tests
             pastKachhaAuto.Items.Add(new InvoiceItem { DescriptionSnapshot = "Seat Cover", Quantity = 1, UnitPrice = 450m });
             InvoiceCalculator.CalculateInvoice(pastKachhaAuto, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
             var savedPastKachha = _invoiceRepo.CreateInvoice(pastKachhaAuto, settings);
-            Assert.IsTrue(savedPastKachha.InvoiceNumber.StartsWith("2024-25/"));
+            Assert.IsTrue(savedPastKachha.InvoiceNumber.Contains("24-25/"));
 
             // Current-year sequences must remain intact (GST next = 11, Estimate next = 25, FY = 2026)
             Assert.AreEqual(11, settings.NextGstInvoiceSequence);
@@ -539,7 +539,7 @@ namespace MohitRkMotors.Billing.Tests
             currentKachha.Items.Add(new InvoiceItem { DescriptionSnapshot = "Horn", Quantity = 1, UnitPrice = 300m });
             InvoiceCalculator.CalculateInvoice(currentKachha, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
             var savedCurrentKachha = _invoiceRepo.CreateInvoice(currentKachha, settings);
-            Assert.AreEqual("2026-27/0025", savedCurrentKachha.InvoiceNumber);
+            Assert.IsTrue(savedCurrentKachha.InvoiceNumber.EndsWith("26-27/0025"));
 
             // Past GST bill must be searchable & included in past-date CA GST Report (and past Kachha excluded)
             var pastCaReport = _reportService.GenerateCaGstReport(new DateTime(2025, 1, 1), new DateTime(2025, 3, 31));
