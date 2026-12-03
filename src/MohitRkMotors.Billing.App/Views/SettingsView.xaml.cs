@@ -107,6 +107,16 @@ namespace MohitRkMotors.Billing.App.Views
             }
             PrinterCombo.Text = s.DefaultPrinter ?? string.Empty;
             PaymentTrackingCheck.IsChecked = s.EnablePaymentTracking;
+            DefaultPaymentStatusCombo.SelectedIndex = string.Equals(s.DefaultPaymentStatus, "Full", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            foreach (ComboBoxItem item in DefaultPaymentModeCombo.Items)
+            {
+                if (string.Equals(item.Content?.ToString(), s.DefaultPaymentMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    DefaultPaymentModeCombo.SelectedItem = item;
+                    break;
+                }
+            }
+            if (DefaultPaymentModeCombo.SelectedIndex < 0) DefaultPaymentModeCombo.SelectedIndex = 0;
 
             BackupFolderBox.Text = s.BackupFolder;
             PdfFolderBox.Text = s.PermanentPdfFolder;
@@ -318,6 +328,8 @@ namespace MohitRkMotors.Billing.App.Views
             s.PaperSize = Enum.TryParse<PaperSizeOption>(paperTag, out var parsedPaper) ? parsedPaper : PaperSizeOption.A4;
             s.DefaultPrinter = PrinterCombo.Text?.Trim() ?? string.Empty;
             s.EnablePaymentTracking = PaymentTrackingCheck.IsChecked == true;
+            s.DefaultPaymentStatus = (DefaultPaymentStatusCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Unpaid";
+            s.DefaultPaymentMode = (DefaultPaymentModeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Cash";
 
             s.BackupFolder = BackupFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultBackupDirectory;
             s.PermanentPdfFolder = PdfFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultPdfDirectory;

@@ -46,8 +46,28 @@ namespace MohitRkMotors.Billing.App.Views
             CustomerGstinEditPanel.Visibility = IsGstCustomerCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        private void ShowEditorPanel()
+        {
+            EditorPanel.Visibility = Visibility.Visible;
+            EditorSpacerCol.Width = new GridLength(14);
+            EditorCol.Width = new GridLength(1.2, GridUnitType.Star);
+            NewCustomerBtn.Visibility = Visibility.Collapsed;
+        }
+
+        private void HideEditorPanel()
+        {
+            EditorPanel.Visibility = Visibility.Collapsed;
+            EditorSpacerCol.Width = new GridLength(0);
+            EditorCol.Width = new GridLength(0);
+            NewCustomerBtn.Visibility = Visibility.Visible;
+            CustomersGrid.SelectedItem = null;
+        }
+
+        private void CloseEditor_Click(object sender, RoutedEventArgs e) => HideEditorPanel();
+
         private void NewCustomer_Click(object sender, RoutedEventArgs e)
         {
+            ShowEditorPanel();
             _editingCustomer = new Customer();
             _currentLedger = null;
             EditorTitle.Text = "Add Customer";
@@ -68,6 +88,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void CustomersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!(CustomersGrid.SelectedItem is Customer c)) return;
+            ShowEditorPanel();
             _editingCustomer = c;
             EditorTitle.Text = $"Edit Customer #{c.CustomerId}";
             NameBox.Text = c.Name;
@@ -105,9 +126,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (!(LedgerBillsGrid.SelectedItem is Invoice inv)) return;
             var full = _ctx.InvoiceRepo.GetById(inv.InvoiceId);
             if (full == null) return;
-            var detail = new InvoiceDetailWindow(full, _ctx) { Owner = _shell };
-            detail.ShowDialog();
-            RefreshCustomerLedger();
+            _shell.NavigateInvoiceDetail(full);
         }
 
         private void SaveCustomer_Click(object sender, RoutedEventArgs e)

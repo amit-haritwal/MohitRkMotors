@@ -64,9 +64,9 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <TextBlock x:Name="DbBackupStatusText" FontSize="11.5" Foreground="#4B5563" Margin="0,0,14,0" VerticalAlignment="Center" />
                         <TextBlock FontSize="11.5" Foreground="#374151" VerticalAlignment="Center">
-                            <Run Text="Developed by Manshy Private Limited  |  © 2026 All Rights Reserved  |  " />
+                            <Run Text="© 2026 All Rights Reserved  |  Developed by " />
                             <Hyperlink NavigateUri="https://amitharitwal.vercel.app" RequestNavigate="PortfolioLink_RequestNavigate" Foreground="#1D4ED8">
-                                <Run Text="amitharitwal.vercel.app" />
+                                <Run Text="Manasia Private Limited" />
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>

@@ -50,6 +50,8 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.InvocationText = GetString(dict, nameof(settings.InvocationText), settings.InvocationText);
             settings.DocumentTitle = GetString(dict, nameof(settings.DocumentTitle), settings.DocumentTitle);
             settings.DefaultBillType = (BillType)GetInt(dict, nameof(settings.DefaultBillType), (int)settings.DefaultBillType);
+            settings.DefaultPaymentStatus = GetString(dict, nameof(settings.DefaultPaymentStatus), settings.DefaultPaymentStatus);
+            settings.DefaultPaymentMode = GetString(dict, nameof(settings.DefaultPaymentMode), settings.DefaultPaymentMode);
             settings.LeftContactName = GetString(dict, nameof(settings.LeftContactName), settings.LeftContactName);
             settings.LeftContactPhone = GetString(dict, nameof(settings.LeftContactPhone), settings.LeftContactPhone);
             settings.RightContactName = GetString(dict, nameof(settings.RightContactName), settings.RightContactName);
@@ -108,6 +110,8 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.InvocationText)] = settings.InvocationText ?? string.Empty,
                 [nameof(settings.DocumentTitle)] = settings.DocumentTitle ?? "Estimate",
                 [nameof(settings.DefaultBillType)] = ((int)settings.DefaultBillType).ToString(CultureInfo.InvariantCulture),
+                [nameof(settings.DefaultPaymentStatus)] = string.IsNullOrWhiteSpace(settings.DefaultPaymentStatus) ? "Unpaid" : settings.DefaultPaymentStatus,
+                [nameof(settings.DefaultPaymentMode)] = string.IsNullOrWhiteSpace(settings.DefaultPaymentMode) ? "Cash" : settings.DefaultPaymentMode,
                 [nameof(settings.LeftContactName)] = settings.LeftContactName ?? string.Empty,
                 [nameof(settings.LeftContactPhone)] = settings.LeftContactPhone ?? string.Empty,
                 [nameof(settings.RightContactName)] = settings.RightContactName ?? string.Empty,

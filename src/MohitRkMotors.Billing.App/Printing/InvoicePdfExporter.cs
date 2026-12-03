@@ -16,7 +16,22 @@ namespace MohitRkMotors.Billing.App.Printing
             var safeNum = (invoice.InvoiceNumber ?? "Bill").Replace('/', '-').Replace('\\', '-');
             var tempPdf = Path.Combine(Path.GetTempPath(), $"RKMotors_{safeNum}_{DateTime.Now:yyyyMMddHHmmssfff}.pdf");
             ExportToPdf(invoice, settings, tempPdf);
-            Process.Start(new ProcessStartInfo(tempPdf) { UseShellExecute = true });
+
+            // Prefer Microsoft Edge on Windows 10/11 for instant built-in Print Preview (Ctrl+P) instead of launching heavy Adobe Reader
+            var edgePaths = new[]
+            {
+                Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+                Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe")
+            };
+            var edgeExe = edgePaths.FirstOrDefault(File.Exists);
+            if (!string.IsNullOrEmpty(edgeExe))
+            {
+                Process.Start(new ProcessStartInfo(edgeExe, $"\"{tempPdf}\"") { UseShellExecute = true });
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(tempPdf) { UseShellExecute = true });
+            }
             return tempPdf;
         }
 

@@ -78,6 +78,14 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus($"Editing Bill {invoice.InvoiceNumber}");
         }
 
+        public void NavigateInvoiceDetail(Invoice invoice)
+        {
+            if (invoice == null) return;
+            HighlightActiveNav(NavBillsSearchBtn);
+            MainContent.Content = new InvoiceDetailView(invoice, _ctx, this);
+            SetStatus($"Viewing Bill {invoice.InvoiceNumber}");
+        }
+
         public void NavigateBillsHistorySearch(bool focusSearch = false, PaymentStatusFilter initialPaymentFilter = PaymentStatusFilter.All)
         {
             HighlightActiveNav(NavBillsSearchBtn);

@@ -254,11 +254,36 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void EmpSearch_Click(object sender, RoutedEventArgs e) => LoadEmployees();
         private void EmpFilter_Changed(object sender, RoutedEventArgs e) { if (_isUiReady) LoadEmployees(); }
-        private void NewEmployee_Click(object sender, RoutedEventArgs e) { ResetEmployeeEditor(); EmpNameBox.Focus(); }
+        private void ShowEmployeeEditorPanel()
+        {
+            EmpEditorPanel.Visibility = Visibility.Visible;
+            EmpEditorSpacerCol.Width = new GridLength(14);
+            EmpEditorCol.Width = new GridLength(0.95, GridUnitType.Star);
+            NewEmployeeBtn.Visibility = Visibility.Collapsed;
+        }
+
+        private void HideEmployeeEditorPanel()
+        {
+            EmpEditorPanel.Visibility = Visibility.Collapsed;
+            EmpEditorSpacerCol.Width = new GridLength(0);
+            EmpEditorCol.Width = new GridLength(0);
+            NewEmployeeBtn.Visibility = Visibility.Visible;
+            EmployeesGrid.SelectedItem = null;
+        }
+
+        private void CloseEmployeeEditor_Click(object sender, RoutedEventArgs e) => HideEmployeeEditorPanel();
+
+        private void NewEmployee_Click(object sender, RoutedEventArgs e)
+        {
+            ResetEmployeeEditor();
+            ShowEmployeeEditorPanel();
+            EmpNameBox.Focus();
+        }
 
         private void EmployeesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!(EmployeesGrid.SelectedItem is Employee emp)) return;
+            ShowEmployeeEditorPanel();
             _editingEmp = emp;
             EmpEditorTitle.Text = $"Edit: {emp.Name}";
             EmpNameBox.Text = emp.Name;

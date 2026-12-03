@@ -147,12 +147,22 @@ namespace MohitRkMotors.Billing.App.Views
             PlaceOfSupplyCombo.ItemsSource = IndianStates.All;
             PlaceOfSupplyCombo.Text = _ctx.Settings.BusinessStateCodeAndName;
             InterStateCheck.IsChecked = false;
-            PaymentQuickCombo.SelectedIndex = 0;
-            AmountPaidBox.Text = "0";
+
+            PaymentQuickCombo.SelectedIndex = string.Equals(_ctx.Settings.DefaultPaymentStatus, "Full", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            foreach (ComboBoxItem modeItem in PaymentModeCombo.Items)
+            {
+                if (string.Equals(modeItem.Content?.ToString(), _ctx.Settings.DefaultPaymentMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    PaymentModeCombo.SelectedItem = modeItem;
+                    break;
+                }
+            }
+            if (PaymentModeCombo.SelectedIndex < 0) PaymentModeCombo.SelectedIndex = 0;
 
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
             ItemPickerCombo.ItemsSource = items;
 
+            EnsureTrailingBlankRow();
             ApplyBillVariantVisibility();
             RecalculateTotals();
             Loaded += (s, e) => CustomerNameBox.Focus();
@@ -418,47 +428,32 @@ namespace MohitRkMotors.Billing.App.Views
             }
         }
 
-        // --- Item Scan & Auto-Add Picker ---
+        // --- Item Search & Auto-Add Picker (Name, Code, HSN/SAC) ---
 
-        private void ScanInputBox_KeyDown(object sender, KeyEventArgs e)
+        private void ItemPickerCombo_PreviewKeyUp(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
+            if (e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Enter || e.Key == Key.Escape)
+                return;
 
-            var scanned = ScanInputBox.Text?.Trim();
-            if (string.IsNullOrEmpty(scanned)) return;
+            var query = ItemPickerCombo.Text?.Trim() ?? string.Empty;
+            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(ItemPickerCombo.ItemsSource);
+            if (view == null) return;
 
-            var matched = _ctx.ItemRepo.ResolveByScanCode(scanned);
-            if (matched != null)
+            if (string.IsNullOrEmpty(query))
             {
-                AddCatalogItem(matched);
-                ScanFeedbackText.Text = $"Added '{matched.Name}' ({matched.ItemCode})";
-                ScanInputBox.Clear();
-                ScanInputBox.Focus();
+                view.Filter = null;
             }
             else
             {
-                ScanFeedbackText.Text = $"Item not found for code '{scanned}'.";
-                var res = MessageBox.Show(
-                    $"No active item matched barcode/QR/code '{scanned}'.\n\nAdd it as a custom line on this bill?",
-                    "Item Not Found",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-                if (res == MessageBoxResult.Yes)
+                view.Filter = obj =>
                 {
-                    AddLineInternal(new EditableInvoiceLine
-                    {
-                        ItemCodeSnapshot = scanned,
-                        DescriptionSnapshot = scanned,
-                        HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
-                        Quantity = 1m,
-                        Unit = "Pcs",
-                        UnitPrice = 0m,
-                        TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
-                    });
-                    ScanInputBox.Clear();
-                }
+                    if (!(obj is Item it)) return false;
+                    return (it.Name != null && it.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                           (it.ItemCode != null && it.ItemCode.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                           (it.HsnSacCode != null && it.HsnSacCode.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                };
             }
+            ItemPickerCombo.IsDropDownOpen = true;
         }
 
         private void ItemPickerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -571,8 +566,43 @@ namespace MohitRkMotors.Billing.App.Views
         private void AddLineInternal(EditableInvoiceLine line)
         {
             line.PropertyChanged += Line_PropertyChanged;
-            _lines.Add(line);
+            // Insert before a trailing blank row if one exists so blank row stays at bottom
+            var last = _lines.LastOrDefault();
+            if (last != null && IsBlankLine(last) && !IsBlankLine(line))
+            {
+                _lines.Insert(_lines.Count - 1, line);
+            }
+            else
+            {
+                _lines.Add(line);
+            }
             RenumberSerials();
+        }
+
+        private static bool IsBlankLine(EditableInvoiceLine line)
+        {
+            return line != null &&
+                   !line.ItemId.HasValue &&
+                   string.IsNullOrWhiteSpace(line.DescriptionSnapshot) &&
+                   string.IsNullOrWhiteSpace(line.ItemCodeSnapshot) &&
+                   line.UnitPrice == 0m;
+        }
+
+        private void EnsureTrailingBlankRow()
+        {
+            if (_lines.Count == 0 || !IsBlankLine(_lines.Last()))
+            {
+                AddLineInternal(new EditableInvoiceLine
+                {
+                    ItemCodeSnapshot = string.Empty,
+                    DescriptionSnapshot = string.Empty,
+                    HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
+                    Quantity = 1m,
+                    Unit = "Pcs",
+                    UnitPrice = 0m,
+                    TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
+                });
+            }
         }
 
         private void RenumberSerials()
@@ -586,6 +616,13 @@ namespace MohitRkMotors.Billing.App.Views
         private void Line_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (_isRecalculating) return;
+            if (e.PropertyName == nameof(EditableInvoiceLine.DescriptionSnapshot) &&
+                sender is EditableInvoiceLine changed &&
+                changed == _lines.LastOrDefault() &&
+                !string.IsNullOrWhiteSpace(changed.DescriptionSnapshot))
+            {
+                EnsureTrailingBlankRow();
+            }
             if (e.PropertyName == nameof(EditableInvoiceLine.Quantity) ||
                 e.PropertyName == nameof(EditableInvoiceLine.UnitPrice) ||
                 e.PropertyName == nameof(EditableInvoiceLine.DiscountPercent) ||
@@ -660,6 +697,7 @@ namespace MohitRkMotors.Billing.App.Views
 
             foreach (var l in _lines)
             {
+                if (IsBlankLine(l)) continue;
                 invoice.Items.Add(new InvoiceItem
                 {
                     ItemId = l.ItemId,
@@ -784,14 +822,15 @@ namespace MohitRkMotors.Billing.App.Views
                 return null;
             }
 
-            if (_lines.Count == 0)
+            var activeLines = _lines.Where(l => !IsBlankLine(l)).ToList();
+            if (activeLines.Count == 0)
             {
                 MessageBox.Show("Please add at least one item or service to the bill.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 ItemPickerCombo.Focus();
                 return null;
             }
 
-            foreach (var l in _lines)
+            foreach (var l in activeLines)
             {
                 if (string.IsNullOrWhiteSpace(l.DescriptionSnapshot) || l.Quantity <= 0 || l.UnitPrice < 0)
                 {
@@ -809,10 +848,14 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                var saved = _editingInvoiceId.HasValue
+                var wasEditing = _editingInvoiceId.HasValue;
+                var saved = wasEditing
                     ? _ctx.InvoiceRepo.UpdateInvoice(invoice, _ctx.Settings)
                     : _ctx.InvoiceRepo.CreateInvoice(invoice, _ctx.Settings);
                 _isSaved = true;
+                _editingInvoiceId = saved.InvoiceId;
+                _editingInvoiceNumber = saved.InvoiceNumber;
+                InvoiceNumberText.Text = saved.InvoiceNumber;
 
                 if (_ctx.Settings.AutoSavePdfOnInvoiceSave)
                 {
@@ -823,7 +866,7 @@ namespace MohitRkMotors.Billing.App.Views
                     InvoicePdfExporter.ExportToPdf(saved, _ctx.Settings, pdfPath);
                 }
 
-                _shell.SetStatus($"{(_editingInvoiceId.HasValue ? "Updated" : "Saved")} Bill {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
+                _shell.SetStatus($"{(wasEditing ? "Updated" : "Saved")} Bill {saved.InvoiceNumber} ({_ctx.Settings.CurrencySymbol}{saved.GrandTotal:0.00})");
                 return saved;
             }
             catch (Exception ex)
@@ -834,33 +877,47 @@ namespace MohitRkMotors.Billing.App.Views
             }
         }
 
+        private void NewInvoiceView_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                SaveAndPrintInPlace();
+            }
+        }
+
+        private void SaveAndPrintInPlace()
+        {
+            var saved = SaveCurrentInvoice();
+            if (saved == null) return;
+
+            SaveBtn.Content = "Update Bill";
+            SavePrintBtn.Content = "Update & Print";
+            try
+            {
+                InvoicePdfExporter.OpenInSystemViewer(saved, _ctx.Settings);
+                _ctx.AuditRepo.Log("PrintPreview", "Invoice", saved.InvoiceNumber, $"Opened native print preview ({_ctx.Settings.PaperSize})");
+            }
+            catch (Exception ex)
+            {
+                _ctx.Logger.LogError("OpenSystemPrintPreview", ex);
+                MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but could not open print preview: {ex.Message}", "Preview Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                MessageBox.Show($"Bill {saved.InvoiceNumber} saved successfully.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
                 _shell.NavigateHome();
+                MessageBox.Show($"Bill {saved.InvoiceNumber} saved successfully.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
         private void SaveAndPreview_Click(object sender, RoutedEventArgs e)
         {
-            var saved = SaveCurrentInvoice();
-            if (saved != null)
-            {
-                try
-                {
-                    InvoicePdfExporter.OpenInSystemViewer(saved, _ctx.Settings);
-                    _ctx.AuditRepo.Log("PrintPreview", "Invoice", saved.InvoiceNumber, $"Opened native system viewer ({_ctx.Settings.PaperSize})");
-                }
-                catch (Exception ex)
-                {
-                    _ctx.Logger.LogError("OpenSystemPrintPreview", ex);
-                    MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but could not open system PDF preview: {ex.Message}", "Preview Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-                _shell.NavigateHome();
-            }
+            SaveAndPrintInPlace();
         }
 
         private void SaveAndNew_Click(object sender, RoutedEventArgs e)
@@ -868,19 +925,9 @@ namespace MohitRkMotors.Billing.App.Views
             var saved = SaveCurrentInvoice();
             if (saved != null)
             {
-                MessageBox.Show($"Bill {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
                 _shell.NavigateNewInvoice();
+                MessageBox.Show($"Bill {saved.InvoiceNumber} saved. Ready for next bill.", "Saved", MessageBoxButton.OK, MessageBoxImage.Information);
             }
-        }
-
-        private void ShrinkLinesGrid_Click(object sender, RoutedEventArgs e)
-        {
-            LinesTableBorder.Height = Math.Max(200, LinesTableBorder.Height - 90);
-        }
-
-        private void ExpandLinesGrid_Click(object sender, RoutedEventArgs e)
-        {
-            LinesTableBorder.Height = Math.Min(900, LinesTableBorder.Height + 90);
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)

@@ -269,15 +269,32 @@ namespace MohitRkMotors.Billing.App.Views
         {
             var fullInvoice = _ctx.InvoiceRepo.GetById(row.InvoiceId);
             if (fullInvoice == null) return;
+            _shell.NavigateInvoiceDetail(fullInvoice);
+        }
 
-            var detail = new InvoiceDetailWindow(fullInvoice, _ctx) { Owner = _shell };
-            detail.ShowDialog();
-            if (detail.EditRequested)
+        private void BillsHistorySearchView_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
-                _shell.NavigateEditInvoice(fullInvoice);
-                return;
+                var selected = GetSelectedInvoices();
+                if (selected.Count == 1)
+                {
+                    e.Handled = true;
+                    var full = _ctx.InvoiceRepo.GetById(selected[0].InvoiceId);
+                    if (full != null)
+                    {
+                        try
+                        {
+                            InvoicePdfExporter.OpenInSystemViewer(full, _ctx.Settings);
+                            _ctx.AuditRepo.Log("PrintPreview", "Invoice", full.InvoiceNumber, $"Opened print preview from history ({_ctx.Settings.PaperSize})");
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show($"Could not open print preview: {ex.Message}", "Print Preview", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                    }
+                }
             }
-            LoadBills(showSuggestions: false);
         }
 
         private void EditSelected_Click(object sender, RoutedEventArgs e)

@@ -35,6 +35,8 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
                                     <StackPanel Grid.Row="0" Grid.Column="0">
@@ -149,6 +151,8 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
                                     <StackPanel Grid.Row="0" Grid.Column="0">
@@ -223,6 +227,23 @@
                                         <ComboBox x:Name="PrinterCombo" IsEditable="True" />
                                     </StackPanel>
                                     <CheckBox x:Name="PaymentTrackingCheck" Grid.Row="8" Grid.Column="4" Content="Show Paid / Balance Due on Bill" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+
+                                    <StackPanel Grid.Row="10" Grid.Column="0">
+                                        <TextBlock Text="Default Payment Status (New Bill)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="DefaultPaymentStatusCombo">
+                                            <ComboBoxItem Content="Unpaid (₹0)" Tag="Unpaid" />
+                                            <ComboBoxItem Content="100% Paid" Tag="Full" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="10" Grid.Column="2">
+                                        <TextBlock Text="Default Payment Mode (New Bill)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="DefaultPaymentModeCombo">
+                                            <ComboBoxItem Content="Cash" />
+                                            <ComboBoxItem Content="UPI" />
+                                            <ComboBoxItem Content="Card" />
+                                            <ComboBoxItem Content="Bank" />
+                                        </ComboBox>
+                                    </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </Border>

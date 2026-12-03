@@ -54,11 +54,36 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void Search_Click(object sender, RoutedEventArgs e) => LoadItems();
         private void FilterChanged(object sender, RoutedEventArgs e) => LoadItems();
-        private void NewItem_Click(object sender, RoutedEventArgs e) { ResetEditor(); CodeBox.Focus(); }
+        private void ShowEditorPanel()
+        {
+            EditorPanel.Visibility = Visibility.Visible;
+            EditorSpacerCol.Width = new GridLength(14);
+            EditorCol.Width = new GridLength(1.0, GridUnitType.Star);
+            NewItemBtn.Visibility = Visibility.Collapsed;
+        }
+
+        private void HideEditorPanel()
+        {
+            EditorPanel.Visibility = Visibility.Collapsed;
+            EditorSpacerCol.Width = new GridLength(0);
+            EditorCol.Width = new GridLength(0);
+            NewItemBtn.Visibility = Visibility.Visible;
+            ItemsGrid.SelectedItem = null;
+        }
+
+        private void CloseEditor_Click(object sender, RoutedEventArgs e) => HideEditorPanel();
+
+        private void NewItem_Click(object sender, RoutedEventArgs e)
+        {
+            ResetEditor();
+            ShowEditorPanel();
+            CodeBox.Focus();
+        }
 
         private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!(ItemsGrid.SelectedItem is Item selected)) return;
+            ShowEditorPanel();
             _editingItem = selected;
             EditorTitle.Text = $"Edit Item: {selected.ItemCode}";
             CodeBox.Text = selected.ItemCode;

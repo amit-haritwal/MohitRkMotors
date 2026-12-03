@@ -178,6 +178,8 @@ namespace MohitRkMotors.Billing.Core.Models
         public string InvocationText { get; set; } = "|| Shri Ganeshay Namah ||";
         public string DocumentTitle { get; set; } = "Estimate";
         public BillType DefaultBillType { get; set; } = BillType.Estimate;
+        public string DefaultPaymentStatus { get; set; } = "Unpaid";
+        public string DefaultPaymentMode { get; set; } = "Cash";
         public string LeftContactName { get; set; } = "Prahlad Saini";
         public string LeftContactPhone { get; set; } = "9983335443";
         public string RightContactName { get; set; } = "Navratan Saini";
