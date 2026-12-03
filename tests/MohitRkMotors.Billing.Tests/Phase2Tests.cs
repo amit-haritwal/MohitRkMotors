@@ -589,5 +589,59 @@ namespace MohitRkMotors.Billing.Tests
             Assert.IsTrue(updatedPay.ShowPaymentOnBill == true);
             Assert.AreEqual(850m, updatedPay.BalanceDue);
         }
+
+        [TestMethod]
+        public void GstCompliance_PaidServiceTaxInvoiceDiscountBankAndGarageFields_WorkEndToEnd()
+        {
+            var settings = _settingsRepo.Load();
+            settings.BankName = "SBI Jaipur";
+            settings.BankAccountNumber = "1234567890";
+            settings.BankIfsc = "SBIN0001234";
+            settings.UpiId = "rkmotors@sbi";
+            _settingsRepo.Save(settings);
+
+            var reloadedSettings = _settingsRepo.Load();
+            Assert.AreEqual("SBI Jaipur", reloadedSettings.BankName);
+            Assert.AreEqual("rkmotors@sbi", reloadedSettings.UpiId);
+
+            var inv = new Invoice
+            {
+                BillType = BillType.TaxInvoice,
+                InvoiceDate = new DateTime(2026, 6, 15),
+                CustomerNameSnapshot = "Fleet Transport Co",
+                CustomerGstinSnapshot = "08AABCU9603R1ZM",
+                PlaceOfSupply = "08-Rajasthan",
+                IsInterState = false,
+                IsReverseCharge = false,
+                InvoiceDiscountPercent = 10m,
+                PaidServiceAmount = 1000m,
+                JobCardNumber = "JC-2026-42",
+                ChassisOrEngineNumber = "MA3EWDE1S00123456",
+                NextServiceDue = "15-12-2026 / 40000 km",
+                InsuranceOrShipToDetails = "HDFC Ergo Policy #POL991"
+            };
+            // Part: 2000 -> 10% invoice discount before tax => taxable 1800, 28% GST = 504 -> 2304
+            // Service: 1000 @ 18% GST => taxable 1000, tax 180 -> 1180
+            // Total Taxable = 2800, Total Tax = 684, Grand Total = 3484
+            inv.Items.Add(new InvoiceItem { DescriptionSnapshot = "Alloy Wheel", HsnSacSnapshot = "8708", Unit = "Pcs", Quantity = 1m, UnitPrice = 2000m, TaxRate = 28m });
+            InvoiceCalculator.CalculateInvoice(inv, TaxMode.Exclusive, DiscountStage.BeforeTax, false, 18m);
+
+            Assert.AreEqual(684m, inv.TaxTotal);
+            Assert.AreEqual(180m, inv.PaidServiceTaxAmount);
+            Assert.AreEqual(3484m, inv.GrandTotal);
+
+            var saved = _invoiceRepo.CreateInvoice(inv, settings);
+            var fetched = _invoiceRepo.GetById(saved.InvoiceId);
+            Assert.AreEqual("JC-2026-42", fetched.JobCardNumber);
+            Assert.AreEqual("HDFC Ergo Policy #POL991", fetched.InsuranceOrShipToDetails);
+            Assert.AreEqual(180m, fetched.PaidServiceTaxAmount);
+
+            // CA GSTR-1 report must include BOTH 8708 part and 9987 Paid Service SAC
+            var ca = _reportService.GenerateCaGstReport(new DateTime(2026, 6, 1), new DateTime(2026, 6, 30));
+            Assert.AreEqual(2800m, ca.TotalTaxableValue);
+            Assert.AreEqual(684m, ca.TotalTax);
+            Assert.IsTrue(ca.HsnSummaryRows.Any(h => h.HsnSacCode == "8708" && h.TaxableValue == 1800m));
+            Assert.IsTrue(ca.HsnSummaryRows.Any(h => h.HsnSacCode == "9987" && h.TaxableValue == 1000m && h.CgstAmount == 90m));
+        }
     }
 }

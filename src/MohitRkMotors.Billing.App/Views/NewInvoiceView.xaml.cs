@@ -212,7 +212,12 @@ namespace MohitRkMotors.Billing.App.Views
                 if (!string.IsNullOrWhiteSpace(inv.PlaceOfSupply))
                     PlaceOfSupplyCombo.Text = inv.PlaceOfSupply;
                 InterStateCheck.IsChecked = inv.IsInterState;
+                IsReverseChargeCheck.IsChecked = inv.IsReverseCharge;
                 NotesBox.Text = inv.Notes ?? string.Empty;
+                JobCardBox.Text = inv.JobCardNumber ?? string.Empty;
+                ChassisBox.Text = inv.ChassisOrEngineNumber ?? string.Empty;
+                NextServiceDueBox.Text = inv.NextServiceDue ?? string.Empty;
+                InsuranceShipToBox.Text = inv.InsuranceOrShipToDetails ?? string.Empty;
 
                 InvoiceDiscountBox.Text = inv.InvoiceDiscountPercent.ToString("0.##", CultureInfo.InvariantCulture);
                 PaidServiceBox.Text = inv.PaidServiceAmount.ToString("0.##", CultureInfo.InvariantCulture);
@@ -617,6 +622,12 @@ namespace MohitRkMotors.Billing.App.Views
             Dispatcher.BeginInvoke(new Action(RecalculateTotals));
         }
 
+        private void TotalsCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_isUiReady || _isRecalculating) return;
+            RecalculateTotals();
+        }
+
         private void TotalsInput_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (!_isUiReady || _isRecalculating) return;
@@ -656,7 +667,12 @@ namespace MohitRkMotors.Billing.App.Views
                     ? (string.IsNullOrWhiteSpace(PlaceOfSupplyCombo.Text) ? _ctx.Settings.BusinessStateCodeAndName : PlaceOfSupplyCombo.Text.Trim())
                     : string.Empty,
                 IsInterState = billType == BillType.TaxInvoice && InterStateCheck.IsChecked == true,
+                IsReverseCharge = billType == BillType.TaxInvoice && IsReverseChargeCheck?.IsChecked == true,
                 Notes = NotesBox.Text?.Trim() ?? string.Empty,
+                JobCardNumber = JobCardBox?.Text?.Trim() ?? string.Empty,
+                ChassisOrEngineNumber = ChassisBox?.Text?.Trim().ToUpperInvariant() ?? string.Empty,
+                NextServiceDue = NextServiceDueBox?.Text?.Trim() ?? string.Empty,
+                InsuranceOrShipToDetails = InsuranceShipToBox?.Text?.Trim() ?? string.Empty,
                 InvoiceDiscountPercent = invDiscPct,
                 PaidServiceAmount = Math.Max(0m, paidService),
                 AmountPaid = Math.Max(0m, paid),
@@ -698,7 +714,8 @@ namespace MohitRkMotors.Billing.App.Views
                     invoice,
                     _ctx.Settings.TaxMode,
                     _ctx.Settings.DiscountStage,
-                    _ctx.Settings.RoundGrandTotalToNearestRupee);
+                    _ctx.Settings.RoundGrandTotalToNearestRupee,
+                    _ctx.Settings.DefaultTaxRate);
 
                 for (var i = 0; i < _lines.Count && i < invoice.Items.Count; i++)
                 {
@@ -810,11 +827,35 @@ namespace MohitRkMotors.Billing.App.Views
             }
 
             var invoice = BuildInvoiceModel();
+            if (invoice.BillType == BillType.TaxInvoice)
+            {
+                if (!string.IsNullOrWhiteSpace(invoice.CustomerGstinSnapshot) && !IndianStates.IsValidGstinFormat(invoice.CustomerGstinSnapshot))
+                {
+                    var proceedGstin = MessageBox.Show(
+                        $"Customer GSTIN '{invoice.CustomerGstinSnapshot}' does not match the standard 15-character GSTIN format.\nThis may fail GSTR-1 B2B upload. Save anyway?",
+                        "GSTIN Format Check",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (proceedGstin != MessageBoxResult.Yes) return null;
+                }
+
+                if (activeLines.Any(l => string.IsNullOrWhiteSpace(l.HsnSacSnapshot)))
+                {
+                    var proceedHsn = MessageBox.Show(
+                        "One or more items on this GST Tax Invoice are missing an HSN/SAC code (needed for GSTR-1 Table 12).\nContinue saving?",
+                        "Missing HSN/SAC Check",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+                    if (proceedHsn != MessageBoxResult.Yes) return null;
+                }
+            }
+
             InvoiceCalculator.CalculateInvoice(
                 invoice,
                 _ctx.Settings.TaxMode,
                 _ctx.Settings.DiscountStage,
-                _ctx.Settings.RoundGrandTotalToNearestRupee);
+                _ctx.Settings.RoundGrandTotalToNearestRupee,
+                _ctx.Settings.DefaultTaxRate);
 
             try
             {

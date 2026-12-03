@@ -101,6 +101,10 @@ namespace MohitRkMotors.Billing.App.Views
             StateCombo.Text = s.BusinessStateCodeAndName;
             DefaultSacBox.Text = s.DefaultServiceSacCode;
             LogoPathBox.Text = s.LogoPath;
+            BankNameBox.Text = s.BankName;
+            BankAccountBox.Text = s.BankAccountNumber;
+            BankIfscBox.Text = s.BankIfsc;
+            UpiIdBox.Text = s.UpiId;
 
             PrefixBox.Text = s.InvoicePrefix;
             NextSeqBox.Text = s.NextInvoiceSequence.ToString(CultureInfo.InvariantCulture);
@@ -333,6 +337,10 @@ namespace MohitRkMotors.Billing.App.Views
                 s.BusinessStateCodeAndName = string.IsNullOrWhiteSpace(StateCombo.Text) ? "08-Rajasthan" : StateCombo.Text.Trim();
                 s.DefaultServiceSacCode = string.IsNullOrWhiteSpace(DefaultSacBox.Text) ? "9987" : DefaultSacBox.Text.Trim();
                 s.LogoPath = LogoPathBox.Text?.Trim() ?? string.Empty;
+                s.BankName = BankNameBox.Text?.Trim() ?? string.Empty;
+                s.BankAccountNumber = BankAccountBox.Text?.Trim() ?? string.Empty;
+                s.BankIfsc = BankIfscBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
+                s.UpiId = UpiIdBox.Text?.Trim() ?? string.Empty;
 
                 s.InvoicePrefix = PrefixBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
                 s.NextInvoiceSequence = nextSeq;

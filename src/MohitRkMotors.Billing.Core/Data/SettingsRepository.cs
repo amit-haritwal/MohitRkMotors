@@ -63,6 +63,10 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.BusinessStateCodeAndName = GetString(dict, nameof(settings.BusinessStateCodeAndName), settings.BusinessStateCodeAndName);
             settings.DefaultServiceSacCode = GetString(dict, nameof(settings.DefaultServiceSacCode), settings.DefaultServiceSacCode);
             settings.LogoPath = GetString(dict, nameof(settings.LogoPath), settings.LogoPath);
+            settings.BankName = GetString(dict, nameof(settings.BankName), settings.BankName);
+            settings.BankAccountNumber = GetString(dict, nameof(settings.BankAccountNumber), settings.BankAccountNumber);
+            settings.BankIfsc = GetString(dict, nameof(settings.BankIfsc), settings.BankIfsc);
+            settings.UpiId = GetString(dict, nameof(settings.UpiId), settings.UpiId);
             settings.InvoicePrefix = GetString(dict, nameof(settings.InvoicePrefix), settings.InvoicePrefix);
             settings.NextInvoiceSequence = GetInt(dict, nameof(settings.NextInvoiceSequence), settings.NextInvoiceSequence);
             settings.ResetSequenceByFinancialYear = GetBool(dict, nameof(settings.ResetSequenceByFinancialYear), settings.ResetSequenceByFinancialYear);
@@ -134,6 +138,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.BusinessStateCodeAndName)] = string.IsNullOrWhiteSpace(settings.BusinessStateCodeAndName) ? "08-Rajasthan" : settings.BusinessStateCodeAndName.Trim(),
                 [nameof(settings.DefaultServiceSacCode)] = string.IsNullOrWhiteSpace(settings.DefaultServiceSacCode) ? "9987" : settings.DefaultServiceSacCode.Trim(),
                 [nameof(settings.LogoPath)] = settings.LogoPath ?? string.Empty,
+                [nameof(settings.BankName)] = settings.BankName ?? string.Empty,
+                [nameof(settings.BankAccountNumber)] = settings.BankAccountNumber ?? string.Empty,
+                [nameof(settings.BankIfsc)] = settings.BankIfsc ?? string.Empty,
+                [nameof(settings.UpiId)] = settings.UpiId ?? string.Empty,
                 [nameof(settings.InvoicePrefix)] = settings.InvoicePrefix == null ? string.Empty : settings.InvoicePrefix.Trim(),
                 [nameof(settings.NextInvoiceSequence)] = Math.Max(1, settings.NextInvoiceSequence).ToString(CultureInfo.InvariantCulture),
                 [nameof(settings.ResetSequenceByFinancialYear)] = settings.ResetSequenceByFinancialYear.ToString(),

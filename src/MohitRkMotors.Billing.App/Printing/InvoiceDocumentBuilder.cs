@@ -91,7 +91,7 @@ namespace MohitRkMotors.Billing.App.Printing
                    size == PaperSizeOption.B5;
         }
 
-        public static UIElement BuildPreviewPageElement(Invoice invoice, BusinessSettings settings, out Size pageSizeDip)
+        public static UIElement BuildPreviewPageElement(Invoice invoice, BusinessSettings settings, out Size pageSizeDip, string copyLabel = "Original for Recipient")
         {
             pageSizeDip = GetPageSizeDip(settings.PaperSize, settings.PaperOrientation);
             var isThermal = settings.PaperSize == PaperSizeOption.Thermal80mm || settings.PaperSize == PaperSizeOption.Thermal58mm;
@@ -110,7 +110,7 @@ namespace MohitRkMotors.Billing.App.Printing
             if (isThermal)
                 rootContainer.Children.Add(BuildThermalReceipt(invoice, settings, isEstimate));
             else if (!isEstimate)
-                rootContainer.Children.Add(BuildReal1GstLayout(invoice, settings, contentHeight));
+                rootContainer.Children.Add(BuildReal1GstLayout(invoice, settings, contentHeight, copyLabel));
             else
                 rootContainer.Children.Add(BuildReal3NonGstLayout(invoice, settings, contentHeight));
 
@@ -145,9 +145,9 @@ namespace MohitRkMotors.Billing.App.Printing
             return pageHost;
         }
 
-        public static FixedDocument BuildFixedDocument(Invoice invoice, BusinessSettings settings)
+        public static FixedDocument BuildFixedDocument(Invoice invoice, BusinessSettings settings, string copyLabel = "Original for Recipient")
         {
-            var pageContentElement = BuildPreviewPageElement(invoice, settings, out var pageSize);
+            var pageContentElement = BuildPreviewPageElement(invoice, settings, out var pageSize, copyLabel);
 
             var doc = new FixedDocument();
             doc.DocumentPaginator.PageSize = pageSize;
@@ -190,9 +190,9 @@ namespace MohitRkMotors.Billing.App.Printing
             }
         }
 
-        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = false, string overridePrinterName = null, int copies = 1)
+        public static bool PrintInvoice(Invoice invoice, BusinessSettings settings, bool showDialog = false, string overridePrinterName = null, int copies = 1, string copyLabel = "Original for Recipient")
         {
-            var doc = BuildFixedDocument(invoice, settings);
+            var doc = BuildFixedDocument(invoice, settings, copyLabel);
             var dialog = new PrintDialog();
             var targetPrinter = !string.IsNullOrWhiteSpace(overridePrinterName) ? overridePrinterName : settings.DefaultPrinter;
 
@@ -243,7 +243,7 @@ namespace MohitRkMotors.Billing.App.Printing
         // =====================================================================
         // REAL_1: Vyapar / myBillBook Standard Pure B&W (GST Tax Invoice)
         // =====================================================================
-        private static UIElement BuildReal1GstLayout(Invoice invoice, BusinessSettings settings, double availableHeight)
+        private static UIElement BuildReal1GstLayout(Invoice invoice, BusinessSettings settings, double availableHeight, string copyLabel)
         {
             var isA5 = IsCompactPaper(settings.PaperSize);
             var isA3 = settings.PaperSize == PaperSizeOption.A3 || settings.PaperSize == PaperSizeOption.B4 || settings.PaperSize == PaperSizeOption.Legal;
@@ -254,7 +254,7 @@ namespace MohitRkMotors.Billing.App.Printing
 
             var root = new StackPanel();
 
-            // Top Title + Original for Recipient
+            // Top Title + Copy Header
             var topTitleGrid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
             topTitleGrid.Children.Add(new TextBlock
             {
@@ -265,7 +265,7 @@ namespace MohitRkMotors.Billing.App.Printing
             });
             topTitleGrid.Children.Add(new TextBlock
             {
-                Text = "Original for Recipient",
+                Text = string.IsNullOrWhiteSpace(copyLabel) ? "Original for Recipient" : copyLabel,
                 FontSize = fontSize - 1.0,
                 FontStyle = FontStyles.Italic,
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -297,7 +297,9 @@ namespace MohitRkMotors.Billing.App.Printing
             AddKvRow(metaStack, "Invoice No.:", invoice.InvoiceNumber, fontSize, true);
             AddKvRow(metaStack, "Date:", invoice.InvoiceDate.ToString(settings.DateFormat), fontSize, true);
             AddKvRow(metaStack, "Place of Supply:", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply, fontSize, false);
-            AddKvRow(metaStack, "Reverse Charge:", "No", fontSize - 0.3, false);
+            AddKvRow(metaStack, "Reverse Charge:", invoice.IsReverseCharge ? "Yes" : "No", fontSize - 0.3, invoice.IsReverseCharge);
+            if (!string.IsNullOrWhiteSpace(invoice.JobCardNumber))
+                AddKvRow(metaStack, "Job Card No.:", invoice.JobCardNumber, fontSize - 0.3, false);
 
             var metaBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.8), Child = metaStack };
             Grid.SetColumn(metaBorder, 1);
@@ -321,6 +323,8 @@ namespace MohitRkMotors.Billing.App.Printing
                 FontSize = fontSize - 0.3,
                 FontWeight = FontWeights.Bold
             });
+            if (!string.IsNullOrWhiteSpace(invoice.InsuranceOrShipToDetails))
+                billToStack.Children.Add(new TextBlock { Text = $"Ship-To / Ins.: {invoice.InsuranceOrShipToDetails}", FontSize = fontSize - 0.6, TextWrapping = TextWrapping.Wrap });
 
             var billToBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0.8, 0.8), Child = billToStack };
             Grid.SetColumn(billToBorder, 0);
@@ -331,6 +335,10 @@ namespace MohitRkMotors.Billing.App.Printing
             AddKvRow(vehStack, "Vehicle No:", string.IsNullOrWhiteSpace(invoice.VehicleNumberSnapshot) ? "-" : invoice.VehicleNumberSnapshot, fontSize + 0.3, true);
             AddKvRow(vehStack, "Model:", string.IsNullOrWhiteSpace(invoice.VehicleNameSnapshot) ? "-" : invoice.VehicleNameSnapshot, fontSize - 0.2, false);
             AddKvRow(vehStack, "Odometer:", string.IsNullOrWhiteSpace(invoice.KilometersSnapshot) ? "-" : $"{invoice.KilometersSnapshot} km", fontSize - 0.2, false);
+            if (!string.IsNullOrWhiteSpace(invoice.ChassisOrEngineNumber))
+                AddKvRow(vehStack, "Chassis/Eng:", invoice.ChassisOrEngineNumber, fontSize - 0.5, false);
+            if (!string.IsNullOrWhiteSpace(invoice.NextServiceDue))
+                AddKvRow(vehStack, "Next Service:", invoice.NextServiceDue, fontSize - 0.5, false);
 
             var vehBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.8), Child = vehStack };
             Grid.SetColumn(vehBorder, 1);
@@ -398,14 +406,27 @@ namespace MohitRkMotors.Billing.App.Printing
             }
             boxStack.Children.Add(tbl);
 
-            // Row 4: Bottom Words/Terms (58%) | Totals (42%) — Pure B&W, bold Total (NO black fill!)
+            // HSN / SAC Tax Breakup Summary Table (Standard Rule 46 / GSTR-1 reconciliation)
+            var hsnSummary = BuildHsnTaxSummaryGrid(invoice, settings, fontSize);
+            if (hsnSummary != null)
+            {
+                boxStack.Children.Add(hsnSummary);
+            }
+
+            // Row 4: Bottom Words/Bank/Terms (58%) | Totals (42%) — Pure B&W, bold Total (NO black fill!)
             var r4 = new Grid();
             r4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.58, GridUnitType.Star) });
             r4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
 
             var wordsStack = new StackPanel { Margin = new Thickness(6, 5, 6, 5) };
             wordsStack.Children.Add(new TextBlock { Text = "INVOICE AMOUNT IN WORDS:", FontSize = fontSize - 0.8, FontWeight = FontWeights.Bold });
-            wordsStack.Children.Add(new TextBlock { Text = $"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", FontSize = fontSize, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 6) });
+            wordsStack.Children.Add(new TextBlock { Text = $"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", FontSize = fontSize, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 5) });
+            var bankSummary = BuildBankDetailsLine(settings);
+            if (!string.IsNullOrWhiteSpace(bankSummary))
+            {
+                wordsStack.Children.Add(new TextBlock { Text = "BANK & UPI DETAILS:", FontSize = fontSize - 0.9, FontWeight = FontWeights.Bold });
+                wordsStack.Children.Add(new TextBlock { Text = bankSummary, FontSize = fontSize - 1.0, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5) });
+            }
             wordsStack.Children.Add(new TextBlock { Text = "TERMS & CONDITIONS:", FontSize = fontSize - 1.0, FontWeight = FontWeights.Bold });
             wordsStack.Children.Add(new TextBlock { Text = settings.TermsAndConditions, FontSize = fontSize - 1.2, TextWrapping = TextWrapping.Wrap });
 
@@ -414,10 +435,10 @@ namespace MohitRkMotors.Billing.App.Printing
             r4.Children.Add(wordsBorder);
 
             var totStack = new StackPanel { Margin = new Thickness(6, 5, 6, 5) };
-            var taxableSub = Math.Max(0m, invoice.Subtotal - invoice.DiscountTotal);
-            AddKvRow(totStack, "Sub Total (Taxable):", $"{cur}{taxableSub:N2}", fontSize, true);
+            var taxableSub = Math.Max(0m, invoice.GrandTotal - invoice.RoundOffAmount - invoice.TaxTotal);
+            AddKvRow(totStack, "Taxable Value:", $"{cur}{taxableSub:N2}", fontSize, true);
             if (invoice.DiscountTotal > 0)
-                AddKvRow(totStack, "Discount:", $"-{cur}{invoice.DiscountTotal:N2}", fontSize, false);
+                AddKvRow(totStack, "Total Discount:", $"-{cur}{invoice.DiscountTotal:N2}", fontSize, false);
             if (invoice.PaidServiceAmount > 0)
                 AddKvRow(totStack, $"Paid Service (SAC {settings.DefaultServiceSacCode}):", $"{cur}{invoice.PaidServiceAmount:N2}", fontSize, false);
 
@@ -431,6 +452,11 @@ namespace MohitRkMotors.Billing.App.Printing
                 var sgst = invoice.TaxTotal - cgst;
                 AddKvRow(totStack, "CGST:", $"{cur}{cgst:N2}", fontSize, true);
                 AddKvRow(totStack, "SGST:", $"{cur}{sgst:N2}", fontSize, true);
+            }
+            if (Math.Abs(invoice.RoundOffAmount) > 0.001m)
+            {
+                var sign = invoice.RoundOffAmount >= 0 ? "+" : "-";
+                AddKvRow(totStack, "Round Off:", $"{sign}{cur}{Math.Abs(invoice.RoundOffAmount):N2}", fontSize - 0.4, false);
             }
 
             var grandBorder = new Border
@@ -582,6 +608,11 @@ namespace MohitRkMotors.Billing.App.Printing
                 AddKvRow(rightSum, "Paid Service / Labour:", $"{cur}{invoice.PaidServiceAmount:N2}", fontSize, true);
             if (invoice.DiscountTotal > 0)
                 AddKvRow(rightSum, "Discount:", $"-{cur}{invoice.DiscountTotal:N2}", fontSize, false);
+            if (Math.Abs(invoice.RoundOffAmount) > 0.001m)
+            {
+                var sign = invoice.RoundOffAmount >= 0 ? "+" : "-";
+                AddKvRow(rightSum, "Round Off:", $"{sign}{cur}{Math.Abs(invoice.RoundOffAmount):N2}", fontSize - 0.4, false);
+            }
 
             var gtBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0.9, 0, 0), Margin = new Thickness(0, 5, 0, 0), Padding = new Thickness(0, 4, 0, 0) };
             var gtGrid = new Grid();
@@ -675,11 +706,121 @@ namespace MohitRkMotors.Billing.App.Printing
             var showPay = invoice.ShowPaymentOnBill ?? settings.EnablePaymentTracking;
             if (showPay && (invoice.BalanceDue > 0.009m || invoice.AmountPaid > 0.009m))
             {
-                stack.Children.Add(new TextBlock { Text = $"Paid ({invoice.PaymentMode}): {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
+                var modeText = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+                stack.Children.Add(new TextBlock { Text = $"Payment Mode: {(invoice.AmountPaid > 0.009m ? modeText : $"{modeText} (Unpaid)")}", FontSize = 8 * pt });
+                stack.Children.Add(new TextBlock { Text = $"Paid: {settings.CurrencySymbol}{invoice.AmountPaid:N2}", FontSize = 8 * pt });
                 if (invoice.BalanceDue > 0.009m)
                     stack.Children.Add(new TextBlock { Text = $"Pending Due: {settings.CurrencySymbol}{invoice.BalanceDue:N2}", FontSize = 8.5 * pt, FontWeight = FontWeights.Bold });
             }
             return stack;
+        }
+
+        private static string BuildBankDetailsLine(BusinessSettings settings)
+        {
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(settings.BankName) ? null : settings.BankName.Trim(),
+                string.IsNullOrWhiteSpace(settings.BankAccountNumber) ? null : $"A/C: {settings.BankAccountNumber.Trim()}",
+                string.IsNullOrWhiteSpace(settings.BankIfsc) ? null : $"IFSC: {settings.BankIfsc.Trim()}",
+                string.IsNullOrWhiteSpace(settings.UpiId) ? null : $"UPI: {settings.UpiId.Trim()}"
+            }.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+            return string.Join("   |   ", parts);
+        }
+
+        private static UIElement BuildHsnTaxSummaryGrid(Invoice invoice, BusinessSettings settings, double fontSize)
+        {
+            var small = Math.Max(7.0, fontSize - 1.2);
+            var cur = settings.CurrencySymbol;
+            var entries = invoice.Items
+                .Select(it => new
+                {
+                    Hsn = string.IsNullOrWhiteSpace(it.HsnSacSnapshot) ? "-" : it.HsnSacSnapshot.Trim(),
+                    Rate = it.TaxRate,
+                    Taxable = Math.Max(0m, it.LineTotal - it.TaxAmount),
+                    Tax = it.TaxAmount
+                })
+                .ToList();
+
+            if (invoice.PaidServiceAmount > 0m)
+            {
+                var svcTaxable = invoice.PaidServiceTaxRate > 0m && invoice.PaidServiceTaxAmount > 0m
+                    ? Math.Round(invoice.PaidServiceTaxAmount / (invoice.PaidServiceTaxRate / 100m), 2, MidpointRounding.AwayFromZero)
+                    : invoice.PaidServiceAmount;
+                entries.Add(new
+                {
+                    Hsn = string.IsNullOrWhiteSpace(settings.DefaultServiceSacCode) ? "9987" : settings.DefaultServiceSacCode.Trim(),
+                    Rate = invoice.PaidServiceTaxRate,
+                    Taxable = svcTaxable,
+                    Tax = invoice.PaidServiceTaxAmount
+                });
+            }
+
+            var grouped = entries
+                .GroupBy(e => new { e.Hsn, e.Rate })
+                .Select(g => new
+                {
+                    g.Key.Hsn,
+                    g.Key.Rate,
+                    Taxable = g.Sum(x => x.Taxable),
+                    Tax = g.Sum(x => x.Tax)
+                })
+                .ToList();
+
+            if (grouped.Count == 0) return null;
+
+            var grid = new Grid { Margin = new Thickness(0) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+            if (invoice.IsInterState)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+            }
+            else
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+            }
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            AddHdrCell(grid, 0, 0, "HSN/SAC", small, false);
+            AddHdrCell(grid, 0, 1, "Taxable Val", small, false);
+            if (invoice.IsInterState)
+            {
+                AddHdrCell(grid, 0, 2, "IGST (% / Amt)", small, false);
+                AddHdrCell(grid, 0, 3, "Total Tax", small, true);
+            }
+            else
+            {
+                AddHdrCell(grid, 0, 2, "CGST (% / Amt)", small, false);
+                AddHdrCell(grid, 0, 3, "SGST (% / Amt)", small, false);
+                AddHdrCell(grid, 0, 4, "Total Tax", small, true);
+            }
+
+            for (var i = 0; i < grouped.Count; i++)
+            {
+                var r = grouped[i];
+                var rowIdx = i + 1;
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                AddDataCell(grid, rowIdx, 0, r.Hsn, small, TextAlignment.Center, false, false, 1.2);
+                AddDataCell(grid, rowIdx, 1, $"{cur}{r.Taxable:N2}", small, TextAlignment.Right, false, false, 1.2);
+                if (invoice.IsInterState)
+                {
+                    AddDataCell(grid, rowIdx, 2, $"{r.Rate:0.#}% ({cur}{r.Tax:N2})", small, TextAlignment.Right, false, false, 1.2);
+                    AddDataCell(grid, rowIdx, 3, $"{cur}{r.Tax:N2}", small, TextAlignment.Right, true, true, 1.2);
+                }
+                else
+                {
+                    var halfRate = r.Rate / 2m;
+                    var cgst = Math.Round(r.Tax / 2m, 2, MidpointRounding.AwayFromZero);
+                    var sgst = r.Tax - cgst;
+                    AddDataCell(grid, rowIdx, 2, $"{halfRate:0.##}% ({cur}{cgst:N2})", small, TextAlignment.Right, false, false, 1.2);
+                    AddDataCell(grid, rowIdx, 3, $"{halfRate:0.##}% ({cur}{sgst:N2})", small, TextAlignment.Right, false, false, 1.2);
+                    AddDataCell(grid, rowIdx, 4, $"{cur}{r.Tax:N2}", small, TextAlignment.Right, true, true, 1.2);
+                }
+            }
+
+            return new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 0, 0.8), Child = grid };
         }
 
         private static void AppendPaymentRows(StackPanel stack, Invoice invoice, BusinessSettings settings, double fontSize)
@@ -689,7 +830,9 @@ namespace MohitRkMotors.Billing.App.Printing
             if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return;
 
             var cur = settings.CurrencySymbol;
-            AddKvRow(stack, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
+            var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+            AddKvRow(stack, "Payment Mode:", invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", fontSize - 0.5, false);
+            AddKvRow(stack, "Paid Amount:", $"{cur}{invoice.AmountPaid:N2}", fontSize - 0.5, false);
             if (invoice.BalanceDue > 0.009m)
                 AddKvRow(stack, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontSize - 0.3, true);
             else

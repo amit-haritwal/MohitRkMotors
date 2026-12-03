@@ -43,7 +43,8 @@ namespace MohitRkMotors.Billing.Core.Services
                            CustomerGstinSnapshot, PlaceOfSupply, IsInterState,
                            VehicleNumberSnapshot, VehicleNameSnapshot, Subtotal, DiscountTotal,
                            PaidServiceAmount, TaxTotal, GrandTotal,
-                           AmountPaid, BalanceDue, BillType, Status
+                           AmountPaid, BalanceDue, BillType, Status,
+                           IFNULL(PaidServiceTaxRate, 0), IFNULL(PaidServiceTaxAmount, 0), IFNULL(RoundOffAmount, 0)
                     FROM Invoices
                     WHERE InvoiceDate >= @from AND InvoiceDate <= @to
                     ORDER BY InvoiceDate DESC, InvoiceId DESC;", conn))
@@ -201,7 +202,8 @@ namespace MohitRkMotors.Billing.Core.Services
                            CustomerGstinSnapshot, PlaceOfSupply, IsInterState,
                            VehicleNumberSnapshot, VehicleNameSnapshot, Subtotal, DiscountTotal,
                            PaidServiceAmount, TaxTotal, GrandTotal,
-                           AmountPaid, BalanceDue, BillType, Status
+                           AmountPaid, BalanceDue, BillType, Status,
+                           IFNULL(PaidServiceTaxRate, 0), IFNULL(PaidServiceTaxAmount, 0), IFNULL(RoundOffAmount, 0)
                     FROM Invoices
                     WHERE InvoiceDate >= @from AND InvoiceDate <= @to AND BillType = 1
                     ORDER BY InvoiceDate ASC, InvoiceId ASC;", conn))
@@ -233,7 +235,10 @@ namespace MohitRkMotors.Billing.Core.Services
                                 AmountPaid = Convert.ToDecimal(r.GetDouble(15), CultureInfo.InvariantCulture),
                                 BalanceDue = Convert.ToDecimal(r.GetDouble(16), CultureInfo.InvariantCulture),
                                 BillType = (BillType)r.GetInt32(17),
-                                Status = (InvoiceStatus)r.GetInt32(18)
+                                Status = (InvoiceStatus)r.GetInt32(18),
+                                PaidServiceTaxRate = Convert.ToDecimal(r.GetDouble(19), CultureInfo.InvariantCulture),
+                                PaidServiceTaxAmount = Convert.ToDecimal(r.GetDouble(20), CultureInfo.InvariantCulture),
+                                RoundOffAmount = Convert.ToDecimal(r.GetDouble(21), CultureInfo.InvariantCulture)
                             };
 
                             ca.GstInvoices.Add(inv);
@@ -244,7 +249,12 @@ namespace MohitRkMotors.Billing.Core.Services
                             }
 
                             ca.ActiveGstInvoiceCount++;
-                            var taxable = Math.Max(0m, inv.Subtotal - inv.DiscountTotal);
+                            var svcTaxable = inv.PaidServiceAmount > 0m
+                                ? (inv.PaidServiceTaxRate > 0m && inv.PaidServiceTaxAmount > 0m
+                                    ? Math.Round(inv.PaidServiceTaxAmount / (inv.PaidServiceTaxRate / 100m), 2, MidpointRounding.AwayFromZero)
+                                    : inv.PaidServiceAmount)
+                                : 0m;
+                            var taxable = Math.Max(0m, inv.GrandTotal - inv.RoundOffAmount - inv.TaxTotal);
                             var igst = inv.IsInterState ? inv.TaxTotal : 0m;
                             var cgst = inv.IsInterState ? 0m : Math.Round(inv.TaxTotal / 2m, 2, MidpointRounding.AwayFromZero);
                             var sgst = inv.IsInterState ? 0m : inv.TaxTotal - cgst;
@@ -255,6 +265,69 @@ namespace MohitRkMotors.Billing.Core.Services
                             ca.TotalSgst += sgst;
                             ca.TotalTax += inv.TaxTotal;
                             ca.TotalInvoiceValue += inv.GrandTotal;
+
+                            if (inv.PaidServiceAmount > 0m)
+                            {
+                                var svcRate = inv.PaidServiceTaxRate;
+                                var svcTax = inv.PaidServiceTaxAmount;
+                                var svcIgst = inv.IsInterState ? svcTax : 0m;
+                                var svcCgst = inv.IsInterState ? 0m : Math.Round(svcTax / 2m, 2, MidpointRounding.AwayFromZero);
+                                var svcSgst = inv.IsInterState ? 0m : svcTax - svcCgst;
+                                var svcPos = string.IsNullOrWhiteSpace(inv.PlaceOfSupply) ? "08-Rajasthan" : inv.PlaceOfSupply;
+                                var svcLineTot = svcTaxable + svcTax;
+
+                                if (!rateMap.TryGetValue(svcRate, out var svcRateRow))
+                                {
+                                    svcRateRow = new TaxReportRow { TaxRate = svcRate };
+                                    rateMap[svcRate] = svcRateRow;
+                                }
+                                svcRateRow.TaxableAmount += svcTaxable;
+                                svcRateRow.CgstAmount += svcCgst;
+                                svcRateRow.SgstAmount += svcSgst;
+                                svcRateRow.TotalTax += svcTax;
+                                svcRateRow.GrossTotal += svcLineTot;
+
+                                if (!string.IsNullOrEmpty(inv.CustomerGstinSnapshot?.Trim()))
+                                {
+                                    var b2bKey = $"{inv.InvoiceId}|{svcRate:0.##}";
+                                    if (!b2bMap.TryGetValue(b2bKey, out var b2bRow))
+                                    {
+                                        b2bRow = new CaB2bRow
+                                        {
+                                            RecipientGstin = inv.CustomerGstinSnapshot.Trim(),
+                                            ReceiverName = inv.CustomerNameSnapshot,
+                                            InvoiceNumber = inv.InvoiceNumber,
+                                            InvoiceDate = inv.InvoiceDate,
+                                            InvoiceValue = inv.GrandTotal,
+                                            PlaceOfSupply = svcPos,
+                                            TaxRate = svcRate
+                                        };
+                                        b2bMap[b2bKey] = b2bRow;
+                                    }
+                                    b2bRow.TaxableValue += svcTaxable;
+                                    b2bRow.IgstAmount += svcIgst;
+                                    b2bRow.CgstAmount += svcCgst;
+                                    b2bRow.SgstAmount += svcSgst;
+                                }
+                                else if (!(inv.IsInterState && inv.GrandTotal > 100000m))
+                                {
+                                    var b2csKey = $"{svcPos}|{svcRate:0.##}";
+                                    if (!b2csMap.TryGetValue(b2csKey, out var b2csRow))
+                                    {
+                                        b2csRow = new CaB2cOtherRow
+                                        {
+                                            PlaceOfSupply = svcPos,
+                                            TaxRate = svcRate
+                                        };
+                                        b2csMap[b2csKey] = b2csRow;
+                                    }
+                                    b2csRow.TaxableValue += svcTaxable;
+                                    b2csRow.IgstAmount += svcIgst;
+                                    b2csRow.CgstAmount += svcCgst;
+                                    b2csRow.SgstAmount += svcSgst;
+                                    b2csRow.GrossValue += svcLineTot;
+                                }
+                            }
 
                             if (string.IsNullOrWhiteSpace(inv.CustomerGstinSnapshot) && inv.IsInterState && inv.GrandTotal > 100000m)
                             {
@@ -456,10 +529,81 @@ namespace MohitRkMotors.Billing.Core.Services
             }
 
             return hsnMap.Values
+                .Concat(LoadPaidServiceHsnRows(conn, fromStr, toStr))
+                .GroupBy(r => $"{r.SupplyScope}|{r.HsnSacCode}|{r.Uqc}|{r.TaxRate:0.##}", StringComparer.OrdinalIgnoreCase)
+                .Select(g => new HsnSummaryRow
+                {
+                    SupplyScope = g.First().SupplyScope,
+                    HsnSacCode = g.First().HsnSacCode,
+                    Description = g.First().Description,
+                    Uqc = g.First().Uqc,
+                    TaxRate = g.First().TaxRate,
+                    TotalQuantity = g.Sum(x => x.TotalQuantity),
+                    TotalValue = g.Sum(x => x.TotalValue),
+                    TaxableValue = g.Sum(x => x.TaxableValue),
+                    IgstAmount = g.Sum(x => x.IgstAmount),
+                    CgstAmount = g.Sum(x => x.CgstAmount),
+                    SgstAmount = g.Sum(x => x.SgstAmount)
+                })
                 .OrderBy(h => h.SupplyScope)
                 .ThenBy(h => h.HsnSacCode)
                 .ThenBy(h => h.TaxRate)
                 .ToList();
+        }
+
+        private static IEnumerable<HsnSummaryRow> LoadPaidServiceHsnRows(SQLiteConnection conn, string fromStr, string toStr)
+        {
+            var svcSac = "9987";
+            using (var sacCmd = new SQLiteCommand("SELECT SettingValue FROM AppSettings WHERE SettingKey = 'DefaultServiceSacCode';", conn))
+            {
+                var sVal = Convert.ToString(sacCmd.ExecuteScalar());
+                if (!string.IsNullOrWhiteSpace(sVal)) svcSac = sVal.Trim();
+            }
+
+            var list = new List<HsnSummaryRow>();
+            using (var cmd = new SQLiteCommand(@"
+                SELECT CustomerGstinSnapshot, IsInterState, PaidServiceAmount,
+                       IFNULL(PaidServiceTaxRate, 0), IFNULL(PaidServiceTaxAmount, 0)
+                FROM Invoices
+                WHERE InvoiceDate >= @from AND InvoiceDate <= @to AND Status <> 2 AND BillType = 1 AND PaidServiceAmount > 0;", conn))
+            {
+                cmd.Parameters.AddWithValue("@from", fromStr);
+                cmd.Parameters.AddWithValue("@to", toStr);
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        var scope = string.IsNullOrWhiteSpace(r.GetString(0)) ? "B2C" : "B2B";
+                        var isInter = r.GetInt32(1) == 1;
+                        var amt = Convert.ToDecimal(r.GetDouble(2), CultureInfo.InvariantCulture);
+                        var rate = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture);
+                        var taxAmt = Convert.ToDecimal(r.GetDouble(4), CultureInfo.InvariantCulture);
+                        var taxable = rate > 0m && taxAmt > 0m
+                            ? Math.Round(taxAmt / (rate / 100m), 2, MidpointRounding.AwayFromZero)
+                            : amt;
+
+                        var igst = isInter ? taxAmt : 0m;
+                        var cgst = isInter ? 0m : Math.Round(taxAmt / 2m, 2, MidpointRounding.AwayFromZero);
+                        var sgst = isInter ? 0m : taxAmt - cgst;
+
+                        list.Add(new HsnSummaryRow
+                        {
+                            SupplyScope = scope,
+                            HsnSacCode = svcSac,
+                            Description = "Service / Labour Charges",
+                            Uqc = "OTH-OTHERS",
+                            TaxRate = rate,
+                            TotalQuantity = 1m,
+                            TotalValue = taxable + taxAmt,
+                            TaxableValue = taxable,
+                            IgstAmount = igst,
+                            CgstAmount = cgst,
+                            SgstAmount = sgst
+                        });
+                    }
+                }
+            }
+            return list;
         }
 
         private static string MapToUqc(string unit)

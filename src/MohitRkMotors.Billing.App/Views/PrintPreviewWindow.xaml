@@ -76,6 +76,15 @@
 
                         <CheckBox x:Name="ShowPaymentCheck" Content="Show Paid &amp; Pending Amount" Margin="0,0,0,12" FontSize="12.5" Checked="ShowPayment_Changed" Unchecked="ShowPayment_Changed" />
 
+                        <StackPanel x:Name="CopyTypePanel" Margin="0,0,0,12">
+                            <TextBlock Text="Invoice Copy" FontSize="12" FontWeight="SemiBold" Foreground="#374151" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CopyTypeCombo" SelectedIndex="0" SelectionChanged="CopyTypeCombo_SelectionChanged">
+                                <ComboBoxItem Content="Original for Recipient" />
+                                <ComboBoxItem Content="Duplicate for Transporter" />
+                                <ComboBoxItem Content="Triplicate for Supplier" />
+                            </ComboBox>
+                        </StackPanel>
+
                         <Border Background="#F3F4F6" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4" Padding="10">
                             <TextBlock x:Name="PageSummaryText" FontSize="12" Foreground="#374151" TextWrapping="Wrap" />
                         </Border>

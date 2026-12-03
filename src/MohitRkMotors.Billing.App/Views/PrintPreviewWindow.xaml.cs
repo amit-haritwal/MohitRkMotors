@@ -25,6 +25,7 @@ namespace MohitRkMotors.Billing.App.Views
             LoadPrinters();
             SelectPaperAndOrientation(_ctx.Settings.PaperSize, _ctx.Settings.PaperOrientation);
             ShowPaymentCheck.IsChecked = _invoice.ShowPaymentOnBill ?? _ctx.Settings.EnablePaymentTracking;
+            CopyTypePanel.Visibility = _invoice.BillType == BillType.TaxInvoice ? Visibility.Visible : Visibility.Collapsed;
             _isUiReady = true;
             RenderPreview();
         }
@@ -129,9 +130,16 @@ namespace MohitRkMotors.Billing.App.Views
                 PaperOrientation = selectedOrient,
                 DefaultPrinter = s.DefaultPrinter,
                 EnablePaymentTracking = showPay,
+                BankName = s.BankName,
+                BankAccountNumber = s.BankAccountNumber,
+                BankIfsc = s.BankIfsc,
+                UpiId = s.UpiId,
                 TermsAndConditions = s.TermsAndConditions
             };
         }
+
+        private string GetSelectedCopyLabel()
+            => (CopyTypeCombo?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Original for Recipient";
 
         private void RenderPreview()
         {
@@ -141,7 +149,7 @@ namespace MohitRkMotors.Billing.App.Views
             PortraitRadio.IsEnabled = !isThermal;
             LandscapeRadio.IsEnabled = !isThermal;
 
-            PageHostControl.Content = InvoiceDocumentBuilder.BuildPreviewPageElement(_invoice, effective, out _);
+            PageHostControl.Content = InvoiceDocumentBuilder.BuildPreviewPageElement(_invoice, effective, out _, GetSelectedCopyLabel());
 
             var (wMm, hMm) = InvoiceDocumentBuilder.GetPageDimensionsMm(effective.PaperSize, effective.PaperOrientation);
             var orientLabel = isThermal ? "Receipt Roll" : effective.PaperOrientation.ToString();
@@ -167,6 +175,12 @@ namespace MohitRkMotors.Billing.App.Views
             RenderPreview();
         }
 
+        private void CopyTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isUiReady) return;
+            RenderPreview();
+        }
+
         private void Print_Click(object sender, RoutedEventArgs e)
         {
             if (!int.TryParse(CopiesBox.Text, out var copies) || copies < 1 || copies > 50)
@@ -179,7 +193,7 @@ namespace MohitRkMotors.Billing.App.Views
             {
                 var selectedPrinter = PrinterCombo.SelectedItem?.ToString();
                 var effective = BuildEffectiveSettings();
-                InvoiceDocumentBuilder.PrintInvoice(_invoice, effective, showDialog: false, overridePrinterName: selectedPrinter, copies: copies);
+                InvoiceDocumentBuilder.PrintInvoice(_invoice, effective, showDialog: false, overridePrinterName: selectedPrinter, copies: copies, copyLabel: GetSelectedCopyLabel());
                 _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber,
                     $"Printed {copies} copy/copies ({effective.PaperSize}, {effective.PaperOrientation}) to {selectedPrinter ?? "Default"}");
                 DialogResult = true;

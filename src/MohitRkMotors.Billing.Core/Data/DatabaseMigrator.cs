@@ -54,6 +54,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV6(conn);
                 }
+                if (currentVersion < 7)
+                {
+                    ApplyMigrationV7(conn);
+                }
             }
         }
 
@@ -398,6 +402,31 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (6, @ts, 'Per-invoice ShowPaymentOnBill option');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV7(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                AddColumnIfMissing(conn, tx, "Invoices", "PaidServiceTaxRate", "REAL NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "Invoices", "PaidServiceTaxAmount", "REAL NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "Invoices", "RoundOffAmount", "REAL NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "Invoices", "IsReverseCharge", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfMissing(conn, tx, "Invoices", "JobCardNumber", "TEXT NOT NULL DEFAULT ''");
+                AddColumnIfMissing(conn, tx, "Invoices", "ChassisOrEngineNumber", "TEXT NOT NULL DEFAULT ''");
+                AddColumnIfMissing(conn, tx, "Invoices", "NextServiceDue", "TEXT NOT NULL DEFAULT ''");
+                AddColumnIfMissing(conn, tx, "Invoices", "InsuranceOrShipToDetails", "TEXT NOT NULL DEFAULT ''");
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (7, @ts, 'GST PaidService tax, RoundOff, ReverseCharge, Garage & Insurance fields');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));

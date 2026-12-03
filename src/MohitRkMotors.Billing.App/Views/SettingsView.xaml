@@ -37,6 +37,12 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
                                     <StackPanel Grid.Row="0" Grid.Column="0">
@@ -112,6 +118,24 @@
                                             <TextBox x:Name="LogoPathBox" />
                                         </DockPanel>
                                     </StackPanel>
+
+                                    <StackPanel Grid.Row="14" Grid.Column="0">
+                                        <TextBlock Text="Bank Name (Optional, Printed on Tax Invoice)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="BankNameBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="14" Grid.Column="2">
+                                        <TextBlock Text="Bank Account Number (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="BankAccountBox" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="16" Grid.Column="0">
+                                        <TextBlock Text="Bank IFSC Code (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="BankIfscBox" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="16" Grid.Column="2">
+                                        <TextBlock Text="UPI ID (Optional, Printed on Tax Invoice)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="UpiIdBox" />
+                                    </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -135,6 +159,12 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
@@ -175,6 +205,12 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="10" />
                                         <RowDefinition Height="Auto" />

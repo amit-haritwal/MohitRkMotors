@@ -79,15 +79,20 @@ namespace MohitRkMotors.Billing.Core.Services
             Invoice invoice,
             TaxMode taxMode,
             DiscountStage discountStage,
-            bool roundGrandTotalToNearestRupee)
+            bool roundGrandTotalToNearestRupee,
+            decimal paidServiceTaxRate = 18m)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+
+            var isGstInvoice = invoice.BillType == BillType.TaxInvoice;
+            var invDiscPct = ClampPercent(invoice.InvoiceDiscountPercent);
 
             var summary = new InvoiceCalculationSummary();
             var taxGroups = new Dictionary<decimal, TaxBreakdownItem>();
 
             decimal subtotal = 0m;
             decimal lineDiscountTotal = 0m;
+            decimal invoiceLevelItemDiscTotal = 0m;
             decimal taxableTotal = 0m;
             decimal taxTotal = 0m;
             decimal linesTotalSum = 0m;
@@ -102,35 +107,108 @@ namespace MohitRkMotors.Billing.Core.Services
                     TaxRate = item.TaxRate
                 }, taxMode, discountStage);
 
-                item.DiscountAmount = lineResult.DiscountAmount;
-                item.TaxAmount = lineResult.TaxAmount;
-                item.LineTotal = lineResult.LineTotal;
-
-                subtotal += lineResult.GrossAmount;
-                lineDiscountTotal += lineResult.DiscountAmount;
-                taxableTotal += lineResult.TaxableAmount;
-                taxTotal += lineResult.TaxAmount;
-                linesTotalSum += lineResult.LineTotal;
-
-                if (!taxGroups.TryGetValue(item.TaxRate, out var grp))
+                if (isGstInvoice && invDiscPct > 0m && discountStage == DiscountStage.BeforeTax)
                 {
-                    grp = new TaxBreakdownItem { TaxRate = item.TaxRate };
-                    taxGroups[item.TaxRate] = grp;
+                    // Adjust taxable value & GST proportionally for GST compliance & GSTR-1 reconciliation
+                    var extraDisc = RoundCurrency(lineResult.TaxableAmount * (invDiscPct / 100m));
+                    var netTaxable = RoundCurrency(Math.Max(0m, lineResult.TaxableAmount - extraDisc));
+                    var netTax = RoundCurrency(netTaxable * (Math.Max(0m, item.TaxRate) / 100m));
+                    invoiceLevelItemDiscTotal += extraDisc;
+                    item.DiscountAmount = RoundCurrency(lineResult.DiscountAmount + extraDisc);
+                    item.TaxAmount = netTax;
+                    item.LineTotal = RoundCurrency(netTaxable + netTax);
+
+                    subtotal += lineResult.GrossAmount;
+                    lineDiscountTotal += lineResult.DiscountAmount;
+                    taxableTotal += netTaxable;
+                    taxTotal += netTax;
+                    linesTotalSum += item.LineTotal;
+
+                    if (!taxGroups.TryGetValue(item.TaxRate, out var grp))
+                    {
+                        grp = new TaxBreakdownItem { TaxRate = item.TaxRate };
+                        taxGroups[item.TaxRate] = grp;
+                    }
+                    grp.TaxableAmount += netTaxable;
+                    grp.TaxAmount += netTax;
                 }
-                grp.TaxableAmount += lineResult.TaxableAmount;
-                grp.TaxAmount += lineResult.TaxAmount;
+                else
+                {
+                    item.DiscountAmount = lineResult.DiscountAmount;
+                    item.TaxAmount = lineResult.TaxAmount;
+                    item.LineTotal = lineResult.LineTotal;
+
+                    subtotal += lineResult.GrossAmount;
+                    lineDiscountTotal += lineResult.DiscountAmount;
+                    taxableTotal += lineResult.TaxableAmount;
+                    taxTotal += lineResult.TaxAmount;
+                    linesTotalSum += lineResult.LineTotal;
+
+                    if (!taxGroups.TryGetValue(item.TaxRate, out var grp))
+                    {
+                        grp = new TaxBreakdownItem { TaxRate = item.TaxRate };
+                        taxGroups[item.TaxRate] = grp;
+                    }
+                    grp.TaxableAmount += lineResult.TaxableAmount;
+                    grp.TaxAmount += lineResult.TaxAmount;
+                }
             }
 
-            var invDiscPct = ClampPercent(invoice.InvoiceDiscountPercent);
-            var invDiscAmt = invDiscPct > 0m
-                ? RoundCurrency(linesTotalSum * (invDiscPct / 100m))
-                : RoundCurrency(Math.Max(0m, invoice.InvoiceDiscountAmount));
-
-            if (invDiscAmt > linesTotalSum)
-                invDiscAmt = linesTotalSum;
-
+            decimal invDiscAmt;
+            decimal preRoundingGrand;
             var paidService = RoundCurrency(Math.Max(0m, invoice.PaidServiceAmount));
-            var preRoundingGrand = RoundCurrency(linesTotalSum - invDiscAmt + paidService);
+            decimal paidServiceTax = 0m;
+            decimal svcTaxRateUsed = 0m;
+
+            if (isGstInvoice && invDiscPct > 0m && discountStage == DiscountStage.BeforeTax)
+            {
+                invDiscAmt = RoundCurrency(invoiceLevelItemDiscTotal);
+                preRoundingGrand = linesTotalSum;
+            }
+            else
+            {
+                invDiscAmt = invDiscPct > 0m
+                    ? RoundCurrency(linesTotalSum * (invDiscPct / 100m))
+                    : RoundCurrency(Math.Max(0m, invoice.InvoiceDiscountAmount));
+
+                if (invDiscAmt > linesTotalSum)
+                    invDiscAmt = linesTotalSum;
+                preRoundingGrand = RoundCurrency(linesTotalSum - invDiscAmt);
+            }
+
+            if (isGstInvoice && paidService > 0m && !invoice.IsReverseCharge)
+            {
+                svcTaxRateUsed = Math.Max(0m, paidServiceTaxRate);
+                decimal svcTaxable;
+                if (taxMode == TaxMode.Inclusive && svcTaxRateUsed > 0m)
+                {
+                    var div = 1m + (svcTaxRateUsed / 100m);
+                    svcTaxable = RoundCurrency(paidService / div);
+                    paidServiceTax = RoundCurrency(paidService - svcTaxable);
+                    preRoundingGrand = RoundCurrency(preRoundingGrand + paidService);
+                }
+                else
+                {
+                    svcTaxable = paidService;
+                    paidServiceTax = RoundCurrency(paidService * (svcTaxRateUsed / 100m));
+                    preRoundingGrand = RoundCurrency(preRoundingGrand + paidService + paidServiceTax);
+                }
+
+                taxableTotal += svcTaxable;
+                taxTotal += paidServiceTax;
+                if (!taxGroups.TryGetValue(svcTaxRateUsed, out var svcGrp))
+                {
+                    svcGrp = new TaxBreakdownItem { TaxRate = svcTaxRateUsed };
+                    taxGroups[svcTaxRateUsed] = svcGrp;
+                }
+                svcGrp.TaxableAmount += svcTaxable;
+                svcGrp.TaxAmount += paidServiceTax;
+            }
+            else
+            {
+                preRoundingGrand = RoundCurrency(preRoundingGrand + paidService);
+            }
+
             var grandTotal = roundGrandTotalToNearestRupee
                 ? Math.Round(preRoundingGrand, 0, MidpointRounding.AwayFromZero)
                 : preRoundingGrand;
@@ -148,6 +226,9 @@ namespace MohitRkMotors.Billing.Core.Services
             invoice.Subtotal = summary.Subtotal;
             invoice.InvoiceDiscountAmount = summary.InvoiceDiscountAmount;
             invoice.DiscountTotal = summary.DiscountTotal;
+            invoice.PaidServiceTaxRate = svcTaxRateUsed;
+            invoice.PaidServiceTaxAmount = paidServiceTax;
+            invoice.RoundOffAmount = summary.RoundingAdjustment;
             invoice.TaxTotal = summary.TaxTotal;
             invoice.GrandTotal = summary.GrandTotal;
             invoice.BalanceDue = Math.Max(0m, RoundCurrency(invoice.GrandTotal - invoice.AmountPaid));

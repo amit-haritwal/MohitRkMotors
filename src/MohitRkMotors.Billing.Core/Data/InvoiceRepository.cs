@@ -23,7 +23,9 @@ namespace MohitRkMotors.Billing.Core.Data
             VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
             Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
             TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
-            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill";
+            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill,
+            PaidServiceTaxRate, PaidServiceTaxAmount, RoundOffAmount, IsReverseCharge,
+            JobCardNumber, ChassisOrEngineNumber, NextServiceDue, InsuranceOrShipToDetails";
 
         private readonly AppPaths _paths;
 
@@ -163,7 +165,9 @@ namespace MohitRkMotors.Billing.Core.Data
                             VehicleNumberSnapshot, NormalizedVehicleSnapshot, VehicleNameSnapshot, KilometersSnapshot,
                             Subtotal, DiscountTotal, InvoiceDiscountPercent, InvoiceDiscountAmount, PaidServiceAmount,
                             TaxTotal, GrandTotal, AmountPaid, BalanceDue, PaymentMode, Notes,
-                            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill
+                            PlaceOfSupply, IsInterState, BillType, Status, CreatedAt, UpdatedAt, ShowPaymentOnBill,
+                            PaidServiceTaxRate, PaidServiceTaxAmount, RoundOffAmount, IsReverseCharge,
+                            JobCardNumber, ChassisOrEngineNumber, NextServiceDue, InsuranceOrShipToDetails
                         ) VALUES (
                             @num, @date, @cid,
                             @cname, @cphone, @nphone,
@@ -171,7 +175,9 @@ namespace MohitRkMotors.Billing.Core.Data
                             @veh, @nveh, @vehName, @kms,
                             @sub, @discTot, @invDiscPct, @invDiscAmt, @paidSvc,
                             @taxTot, @grandTot, @paid, @bal, @pmode, @notes,
-                            @pos, @interState, @billType, @status, @now, @now, @showPay
+                            @pos, @interState, @billType, @status, @now, @now, @showPay,
+                            @svcTaxRate, @svcTaxAmt, @roundOff, @isRcm,
+                            @jobCard, @chassis, @nextSvc, @insShip
                         );
                         SELECT last_insert_rowid();", conn, tx))
                     {
@@ -204,6 +210,14 @@ namespace MohitRkMotors.Billing.Core.Data
                         cmd.Parameters.AddWithValue("@status", (int)invoice.Status);
                         cmd.Parameters.AddWithValue("@now", nowUtc);
                         cmd.Parameters.AddWithValue("@showPay", invoice.ShowPaymentOnBill.HasValue ? (object)(invoice.ShowPaymentOnBill.Value ? 1 : 0) : DBNull.Value);
+                        cmd.Parameters.AddWithValue("@svcTaxRate", Convert.ToDouble(invoice.PaidServiceTaxRate, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@svcTaxAmt", Convert.ToDouble(invoice.PaidServiceTaxAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@roundOff", Convert.ToDouble(invoice.RoundOffAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@isRcm", invoice.IsReverseCharge ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@jobCard", (invoice.JobCardNumber ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@chassis", (invoice.ChassisOrEngineNumber ?? string.Empty).Trim().ToUpperInvariant());
+                        cmd.Parameters.AddWithValue("@nextSvc", (invoice.NextServiceDue ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@insShip", (invoice.InsuranceOrShipToDetails ?? string.Empty).Trim());
 
                         invoice.InvoiceId = Convert.ToInt64(cmd.ExecuteScalar());
                     }
@@ -342,6 +356,14 @@ namespace MohitRkMotors.Billing.Core.Data
                             IsInterState = @interState,
                             BillType = @billType,
                             ShowPaymentOnBill = @showPay,
+                            PaidServiceTaxRate = @svcTaxRate,
+                            PaidServiceTaxAmount = @svcTaxAmt,
+                            RoundOffAmount = @roundOff,
+                            IsReverseCharge = @isRcm,
+                            JobCardNumber = @jobCard,
+                            ChassisOrEngineNumber = @chassis,
+                            NextServiceDue = @nextSvc,
+                            InsuranceOrShipToDetails = @insShip,
                             UpdatedAt = @now
                         WHERE InvoiceId = @id;", conn, tx))
                     {
@@ -372,6 +394,14 @@ namespace MohitRkMotors.Billing.Core.Data
                         cmd.Parameters.AddWithValue("@interState", invoice.IsInterState ? 1 : 0);
                         cmd.Parameters.AddWithValue("@billType", (int)invoice.BillType);
                         cmd.Parameters.AddWithValue("@showPay", invoice.ShowPaymentOnBill.HasValue ? (object)(invoice.ShowPaymentOnBill.Value ? 1 : 0) : DBNull.Value);
+                        cmd.Parameters.AddWithValue("@svcTaxRate", Convert.ToDouble(invoice.PaidServiceTaxRate, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@svcTaxAmt", Convert.ToDouble(invoice.PaidServiceTaxAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@roundOff", Convert.ToDouble(invoice.RoundOffAmount, CultureInfo.InvariantCulture));
+                        cmd.Parameters.AddWithValue("@isRcm", invoice.IsReverseCharge ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@jobCard", (invoice.JobCardNumber ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@chassis", (invoice.ChassisOrEngineNumber ?? string.Empty).Trim().ToUpperInvariant());
+                        cmd.Parameters.AddWithValue("@nextSvc", (invoice.NextServiceDue ?? string.Empty).Trim());
+                        cmd.Parameters.AddWithValue("@insShip", (invoice.InsuranceOrShipToDetails ?? string.Empty).Trim());
                         cmd.Parameters.AddWithValue("@now", nowUtc);
                         cmd.ExecuteNonQuery();
                     }
@@ -1246,7 +1276,15 @@ namespace MohitRkMotors.Billing.Core.Data
                 Status = (InvoiceStatus)r.GetInt32(27),
                 CreatedAt = DateTime.Parse(r.GetString(28), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
                 UpdatedAt = DateTime.Parse(r.GetString(29), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                ShowPaymentOnBill = r.FieldCount > 30 && !r.IsDBNull(30) ? (bool?)(r.GetInt32(30) == 1) : null
+                ShowPaymentOnBill = r.FieldCount > 30 && !r.IsDBNull(30) ? (bool?)(r.GetInt32(30) == 1) : null,
+                PaidServiceTaxRate = r.FieldCount > 31 && !r.IsDBNull(31) ? Convert.ToDecimal(r.GetDouble(31), CultureInfo.InvariantCulture) : 0m,
+                PaidServiceTaxAmount = r.FieldCount > 32 && !r.IsDBNull(32) ? Convert.ToDecimal(r.GetDouble(32), CultureInfo.InvariantCulture) : 0m,
+                RoundOffAmount = r.FieldCount > 33 && !r.IsDBNull(33) ? Convert.ToDecimal(r.GetDouble(33), CultureInfo.InvariantCulture) : 0m,
+                IsReverseCharge = r.FieldCount > 34 && !r.IsDBNull(34) && r.GetInt32(34) == 1,
+                JobCardNumber = r.FieldCount > 35 && !r.IsDBNull(35) ? r.GetString(35) : string.Empty,
+                ChassisOrEngineNumber = r.FieldCount > 36 && !r.IsDBNull(36) ? r.GetString(36) : string.Empty,
+                NextServiceDue = r.FieldCount > 37 && !r.IsDBNull(37) ? r.GetString(37) : string.Empty,
+                InsuranceOrShipToDetails = r.FieldCount > 38 && !r.IsDBNull(38) ? r.GetString(38) : string.Empty
             };
         }
     }

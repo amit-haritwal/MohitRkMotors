@@ -120,12 +120,20 @@ namespace MohitRkMotors.Billing.Core.Models
         public decimal InvoiceDiscountPercent { get; set; }
         public decimal InvoiceDiscountAmount { get; set; }
         public decimal PaidServiceAmount { get; set; }
+        public decimal PaidServiceTaxRate { get; set; }
+        public decimal PaidServiceTaxAmount { get; set; }
+        public decimal RoundOffAmount { get; set; }
         public decimal TaxTotal { get; set; }
         public decimal GrandTotal { get; set; }
         public decimal AmountPaid { get; set; }
         public decimal BalanceDue { get; set; }
         public string PaymentMode { get; set; } = "Cash";
         public bool? ShowPaymentOnBill { get; set; }
+        public bool IsReverseCharge { get; set; }
+        public string JobCardNumber { get; set; } = string.Empty;
+        public string ChassisOrEngineNumber { get; set; } = string.Empty;
+        public string NextServiceDue { get; set; } = string.Empty;
+        public string InsuranceOrShipToDetails { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
         public string PlaceOfSupply { get; set; } = "08-Rajasthan";
         public bool IsInterState { get; set; } = false;
@@ -198,6 +206,10 @@ namespace MohitRkMotors.Billing.Core.Models
         public string BusinessStateCodeAndName { get; set; } = "08-Rajasthan";
         public string DefaultServiceSacCode { get; set; } = "9987";
         public string LogoPath { get; set; } = string.Empty;
+        public string BankName { get; set; } = string.Empty;
+        public string BankAccountNumber { get; set; } = string.Empty;
+        public string BankIfsc { get; set; } = string.Empty;
+        public string UpiId { get; set; } = string.Empty;
         public string InvoicePrefix { get; set; } = string.Empty;
         public int NextInvoiceSequence { get; set; } = 11562;
         public bool ResetSequenceByFinancialYear { get; set; } = false;

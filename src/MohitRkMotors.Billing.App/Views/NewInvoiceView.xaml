@@ -61,6 +61,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="8" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- Customer Name + Live Autocomplete -->
@@ -146,13 +147,47 @@
                         <TextBlock Text="Place of Supply" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                         <ComboBox x:Name="PlaceOfSupplyCombo" IsEditable="True" SelectionChanged="PlaceOfSupplyCombo_SelectionChanged" />
                     </StackPanel>
-                    <CheckBox x:Name="InterStateCheck" Grid.Column="4" Content="IGST" VerticalAlignment="Bottom" Margin="0,0,0,8" ToolTip="Check for Inter-State IGST instead of CGST + SGST" />
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                        <CheckBox x:Name="InterStateCheck" Content="IGST" Margin="0,0,8,0" ToolTip="Check for Inter-State IGST instead of CGST + SGST" />
+                        <CheckBox x:Name="IsReverseChargeCheck" Content="RCM" ToolTip="Check if GST is payable on Reverse Charge Basis" Checked="TotalsCheck_Changed" Unchecked="TotalsCheck_Changed" />
+                    </StackPanel>
                 </Grid>
 
                 <StackPanel Grid.Row="2" Grid.Column="8">
                     <TextBlock Text="Notes (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                     <TextBox x:Name="NotesBox" />
                 </StackPanel>
+
+                <!-- Optional Garage & Insurance Details (Collapsed cleanly by default) -->
+                <Expander Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="9" Header="+ More Garage / Insurance Details (Job Card, Chassis No., Next Service Due, Insurance / Ship-To)" Margin="0,8,0,0" FontSize="12" Foreground="#374151">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.9*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.1*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.0*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.5*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Job Card No." FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <TextBox x:Name="JobCardBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Chassis / Engine No." FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <TextBox x:Name="ChassisBox" CharacterCasing="Upper" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Next Service Due (Date / KM)" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <TextBox x:Name="NextServiceDueBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="6">
+                            <TextBlock Text="Insurance / Ship-To / Policy &amp; Claim No." FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <TextBox x:Name="InsuranceShipToBox" />
+                        </StackPanel>
+                    </Grid>
+                </Expander>
             </Grid>
         </Border>
 

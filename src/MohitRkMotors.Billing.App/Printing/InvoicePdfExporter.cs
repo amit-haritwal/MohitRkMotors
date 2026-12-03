@@ -100,7 +100,7 @@ namespace MohitRkMotors.Billing.App.Printing
             DrawKvPdf(gfx, midX, ry, rw, "Invoice No.:", invoice.InvoiceNumber, fontBody, fontBold); ry += 14;
             DrawKvPdf(gfx, midX, ry, rw, "Date:", invoice.InvoiceDate.ToString(settings.DateFormat), fontBody, fontBold); ry += 14;
             DrawKvPdf(gfx, midX, ry, rw, "Place of Supply:", string.IsNullOrWhiteSpace(invoice.PlaceOfSupply) ? settings.BusinessStateCodeAndName : invoice.PlaceOfSupply, fontBody, fontBody); ry += 14;
-            DrawKvPdf(gfx, midX, ry, rw, "Reverse Charge:", "No", fontSub, fontSub);
+            DrawKvPdf(gfx, midX, ry, rw, "Reverse Charge:", invoice.IsReverseCharge ? "Yes" : "No", fontSub, invoice.IsReverseCharge ? fontBold : fontSub);
 
             y += r1H;
 
@@ -183,9 +183,9 @@ namespace MohitRkMotors.Billing.App.Printing
 
             // Row 4: Bottom Words/Terms | Totals
             var sumTop = y;
-            var taxableSub = Math.Max(0m, invoice.Subtotal - invoice.DiscountTotal);
+            var taxableSub = Math.Max(0m, invoice.GrandTotal - invoice.RoundOffAmount - invoice.TaxTotal);
             ry = sumTop + 6;
-            DrawKvPdf(gfx, midX, ry, rw, "Sub Total (Taxable):", $"{cur}{taxableSub:N2}", fontBody, fontBold); ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Taxable Value:", $"{cur}{taxableSub:N2}", fontBody, fontBold); ry += 13;
             if (invoice.DiscountTotal > 0) { DrawKvPdf(gfx, midX, ry, rw, "Discount:", $"-{cur}{invoice.DiscountTotal:N2}", fontBody, fontBody); ry += 13; }
             if (invoice.PaidServiceAmount > 0) { DrawKvPdf(gfx, midX, ry, rw, $"Paid Service (SAC {settings.DefaultServiceSacCode}):", $"{cur}{invoice.PaidServiceAmount:N2}", fontBody, fontBody); ry += 13; }
 
@@ -200,6 +200,11 @@ namespace MohitRkMotors.Billing.App.Printing
                 DrawKvPdf(gfx, midX, ry, rw, "CGST:", $"{cur}{cgst:N2}", fontBody, fontBold); ry += 13;
                 DrawKvPdf(gfx, midX, ry, rw, "SGST:", $"{cur}{sgst:N2}", fontBody, fontBold); ry += 13;
             }
+            if (Math.Abs(invoice.RoundOffAmount) > 0.001m)
+            {
+                var sign = invoice.RoundOffAmount >= 0 ? "+" : "-";
+                DrawKvPdf(gfx, midX, ry, rw, "Round Off:", $"{sign}{cur}{Math.Abs(invoice.RoundOffAmount):N2}", fontSub, fontSub); ry += 12;
+            }
 
             gfx.DrawLine(XPens.Black, midX, ry + 2, xr, ry + 2);
             ry += 6;
@@ -210,7 +215,19 @@ namespace MohitRkMotors.Billing.App.Printing
 
             ly = sumTop + 6;
             gfx.DrawString("INVOICE AMOUNT IN WORDS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 11;
-            gfx.DrawString($"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 22), XStringFormats.TopLeft); ly += 24;
+            gfx.DrawString($"INR {NumberToWordsConverter.ToIndianCurrencyWords(invoice.GrandTotal)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 22), XStringFormats.TopLeft); ly += 22;
+            var bankParts = new[]
+            {
+                string.IsNullOrWhiteSpace(settings.BankName) ? null : settings.BankName.Trim(),
+                string.IsNullOrWhiteSpace(settings.BankAccountNumber) ? null : $"A/C: {settings.BankAccountNumber.Trim()}",
+                string.IsNullOrWhiteSpace(settings.BankIfsc) ? null : $"IFSC: {settings.BankIfsc.Trim()}",
+                string.IsNullOrWhiteSpace(settings.UpiId) ? null : $"UPI: {settings.UpiId.Trim()}"
+            }.Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
+            if (bankParts.Length > 0)
+            {
+                gfx.DrawString($"BANK: {Truncate(string.Join(" | ", bankParts), 62)}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 11;
+            }
             gfx.DrawString("TERMS & CONDITIONS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 10;
             var termLines = (settings.TermsAndConditions ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var line in termLines.Take(3))
@@ -304,6 +321,11 @@ namespace MohitRkMotors.Billing.App.Printing
             DrawKvPdf(gfx, midX, ry, rw, "Parts Subtotal:", $"{cur}{invoice.Subtotal:N2}", fontBody, fontBold); ry += 13;
             if (invoice.PaidServiceAmount > 0) { DrawKvPdf(gfx, midX, ry, rw, "Paid Service / Labour:", $"{cur}{invoice.PaidServiceAmount:N2}", fontBody, fontBold); ry += 13; }
             if (invoice.DiscountTotal > 0) { DrawKvPdf(gfx, midX, ry, rw, "Discount:", $"-{cur}{invoice.DiscountTotal:N2}", fontBody, fontBody); ry += 13; }
+            if (Math.Abs(invoice.RoundOffAmount) > 0.001m)
+            {
+                var sign = invoice.RoundOffAmount >= 0 ? "+" : "-";
+                DrawKvPdf(gfx, midX, ry, rw, "Round Off:", $"{sign}{cur}{Math.Abs(invoice.RoundOffAmount):N2}", fontSub, fontSub); ry += 12;
+            }
 
             gfx.DrawLine(XPens.Black, midX, ry + 2, xr, ry + 2);
             ry += 6;
@@ -420,11 +442,19 @@ namespace MohitRkMotors.Billing.App.Printing
             if (!showPay) return ry;
             if (invoice.BalanceDue <= 0.009m && invoice.AmountPaid <= 0.009m) return ry;
 
-            DrawKvPdf(gfx, midX, ry, rw, $"Paid ({invoice.PaymentMode}):", $"{cur}{invoice.AmountPaid:N2}", fontBody, fontBody);
+            var mode = string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Cash" : invoice.PaymentMode;
+            DrawKvPdf(gfx, midX, ry, rw, "Payment Mode:", invoice.AmountPaid > 0.009m ? mode : $"{mode} (Unpaid)", fontBody, fontBody);
+            ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Paid Amount:", $"{cur}{invoice.AmountPaid:N2}", fontBody, fontBody);
             ry += 13;
             if (invoice.BalanceDue > 0.009m)
             {
                 DrawKvPdf(gfx, midX, ry, rw, "Pending / Balance Due:", $"{cur}{invoice.BalanceDue:N2}", fontBold, fontBold);
+                ry += 13;
+            }
+            else
+            {
+                DrawKvPdf(gfx, midX, ry, rw, "Balance Due:", $"{cur}0.00 (Paid)", fontBody, fontBody);
                 ry += 13;
             }
             return ry;
