@@ -162,7 +162,6 @@ namespace MohitRkMotors.Billing.App.Views
             var items = _ctx.ItemRepo.GetAll(includeInactive: false);
             ItemPickerCombo.ItemsSource = items;
 
-            EnsureTrailingBlankRow();
             ApplyBillVariantVisibility();
             RecalculateTotals();
             Loaded += (s, e) => CustomerNameBox.Focus();
@@ -566,16 +565,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void AddLineInternal(EditableInvoiceLine line)
         {
             line.PropertyChanged += Line_PropertyChanged;
-            // Insert before a trailing blank row if one exists so blank row stays at bottom
-            var last = _lines.LastOrDefault();
-            if (last != null && IsBlankLine(last) && !IsBlankLine(line))
-            {
-                _lines.Insert(_lines.Count - 1, line);
-            }
-            else
-            {
-                _lines.Add(line);
-            }
+            _lines.Add(line);
             RenumberSerials();
         }
 
@@ -586,23 +576,6 @@ namespace MohitRkMotors.Billing.App.Views
                    string.IsNullOrWhiteSpace(line.DescriptionSnapshot) &&
                    string.IsNullOrWhiteSpace(line.ItemCodeSnapshot) &&
                    line.UnitPrice == 0m;
-        }
-
-        private void EnsureTrailingBlankRow()
-        {
-            if (_lines.Count == 0 || !IsBlankLine(_lines.Last()))
-            {
-                AddLineInternal(new EditableInvoiceLine
-                {
-                    ItemCodeSnapshot = string.Empty,
-                    DescriptionSnapshot = string.Empty,
-                    HsnSacSnapshot = _ctx.Settings.DefaultServiceSacCode,
-                    Quantity = 1m,
-                    Unit = "Pcs",
-                    UnitPrice = 0m,
-                    TaxRate = GetSelectedBillType() == BillType.TaxInvoice ? _ctx.Settings.DefaultTaxRate : 0m
-                });
-            }
         }
 
         private void RenumberSerials()
@@ -616,13 +589,6 @@ namespace MohitRkMotors.Billing.App.Views
         private void Line_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (_isRecalculating) return;
-            if (e.PropertyName == nameof(EditableInvoiceLine.DescriptionSnapshot) &&
-                sender is EditableInvoiceLine changed &&
-                changed == _lines.LastOrDefault() &&
-                !string.IsNullOrWhiteSpace(changed.DescriptionSnapshot))
-            {
-                EnsureTrailingBlankRow();
-            }
             if (e.PropertyName == nameof(EditableInvoiceLine.Quantity) ||
                 e.PropertyName == nameof(EditableInvoiceLine.UnitPrice) ||
                 e.PropertyName == nameof(EditableInvoiceLine.DiscountPercent) ||
@@ -895,13 +861,16 @@ namespace MohitRkMotors.Billing.App.Views
             SavePrintBtn.Content = "Update & Print";
             try
             {
-                InvoicePdfExporter.OpenInSystemViewer(saved, _ctx.Settings);
-                _ctx.AuditRepo.Log("PrintPreview", "Invoice", saved.InvoiceNumber, $"Opened native print preview ({_ctx.Settings.PaperSize})");
+                if (InvoiceDocumentBuilder.PrintInvoice(saved, _ctx.Settings, showDialog: false))
+                {
+                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", saved.InvoiceNumber, $"Printed directly ({_ctx.Settings.PaperSize})");
+                    _shell.SetStatus($"Saved & sent Bill {saved.InvoiceNumber} to printer.");
+                }
             }
             catch (Exception ex)
             {
-                _ctx.Logger.LogError("OpenSystemPrintPreview", ex);
-                MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but could not open print preview: {ex.Message}", "Preview Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ctx.Logger.LogError("PrintInvoice", ex);
+                MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

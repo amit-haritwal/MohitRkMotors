@@ -180,7 +180,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
                 e.Handled = true;
-                OpenSystemPdf_Click(sender, e);
+                PrintDirect_Click(sender, e);
             }
         }
 
@@ -192,20 +192,6 @@ namespace MohitRkMotors.Billing.App.Views
         private void EditBill_Click(object sender, RoutedEventArgs e)
         {
             _shell.NavigateEditInvoice(_invoice);
-        }
-
-        private void OpenSystemPdf_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                InvoicePdfExporter.OpenInSystemViewer(_invoice, BuildEffectiveSettings());
-                _ctx.AuditRepo.Log("PrintPreview", "Invoice", _invoice.InvoiceNumber, $"Opened print preview ({GetSelectedPaperSize()})");
-            }
-            catch (Exception ex)
-            {
-                _ctx.Logger.LogError("OpenSystemPdf", ex);
-                MessageBox.Show($"Could not open print preview: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
         }
 
         private void PrintDirect_Click(object sender, RoutedEventArgs e)

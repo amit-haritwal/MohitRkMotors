@@ -127,8 +127,7 @@
                     <ComboBoxItem Content="Thermal 80mm" Tag="Thermal80mm" />
                     <ComboBoxItem Content="Thermal 58mm" Tag="Thermal58mm" />
                 </ComboBox>
-                <Button Content="Print Preview (Ctrl+P)" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="OpenSystemPdf_Click" />
-                <Button Content="Quick Print" Style="{StaticResource SecondaryButton}" Margin="0,2,8,2" Click="PrintDirect_Click" />
+                <Button Content="Print (Ctrl+P)" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="PrintDirect_Click" />
                 <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,2,0,2" Click="ExportPdf_Click" />
             </WrapPanel>
         </Border>

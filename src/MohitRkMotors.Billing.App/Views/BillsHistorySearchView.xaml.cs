@@ -285,12 +285,15 @@ namespace MohitRkMotors.Billing.App.Views
                     {
                         try
                         {
-                            InvoicePdfExporter.OpenInSystemViewer(full, _ctx.Settings);
-                            _ctx.AuditRepo.Log("PrintPreview", "Invoice", full.InvoiceNumber, $"Opened print preview from history ({_ctx.Settings.PaperSize})");
+                            if (InvoiceDocumentBuilder.PrintInvoice(full, _ctx.Settings, showDialog: false))
+                            {
+                                _ctx.AuditRepo.Log("PrintInvoice", "Invoice", full.InvoiceNumber, $"Printed from history ({_ctx.Settings.PaperSize})");
+                                _shell.SetStatus($"Sent Bill {full.InvoiceNumber} to printer.");
+                            }
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show($"Could not open print preview: {ex.Message}", "Print Preview", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            MessageBox.Show($"Printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                         }
                     }
                 }

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using MohitRkMotors.Billing.Core.Models;
@@ -11,30 +10,6 @@ namespace MohitRkMotors.Billing.App.Printing
 {
     public static class InvoicePdfExporter
     {
-        public static string OpenInSystemViewer(Invoice invoice, BusinessSettings settings)
-        {
-            var safeNum = (invoice.InvoiceNumber ?? "Bill").Replace('/', '-').Replace('\\', '-');
-            var tempPdf = Path.Combine(Path.GetTempPath(), $"RKMotors_{safeNum}_{DateTime.Now:yyyyMMddHHmmssfff}.pdf");
-            ExportToPdf(invoice, settings, tempPdf);
-
-            // Prefer Microsoft Edge on Windows 10/11 for instant built-in Print Preview (Ctrl+P) instead of launching heavy Adobe Reader
-            var edgePaths = new[]
-            {
-                Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
-                Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe")
-            };
-            var edgeExe = edgePaths.FirstOrDefault(File.Exists);
-            if (!string.IsNullOrEmpty(edgeExe))
-            {
-                Process.Start(new ProcessStartInfo(edgeExe, $"\"{tempPdf}\"") { UseShellExecute = true });
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo(tempPdf) { UseShellExecute = true });
-            }
-            return tempPdf;
-        }
-
         public static void ExportToPdf(Invoice invoice, BusinessSettings settings, string outputPath)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
