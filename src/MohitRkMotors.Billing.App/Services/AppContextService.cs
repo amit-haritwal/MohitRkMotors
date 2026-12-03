@@ -13,6 +13,7 @@ namespace MohitRkMotors.Billing.App.Services
         public CustomerRepository CustomerRepo { get; }
         public InvoiceRepository InvoiceRepo { get; }
         public PaymentRepository PaymentRepo { get; }
+        public SalaryRepository SalaryRepo { get; }
         public AuditRepository AuditRepo { get; }
         public CatalogueImportService ImportService { get; }
         public BackupService BackupService { get; }
@@ -31,6 +32,7 @@ namespace MohitRkMotors.Billing.App.Services
             CustomerRepo = new CustomerRepository(Paths);
             InvoiceRepo = new InvoiceRepository(Paths);
             PaymentRepo = new PaymentRepository(Paths);
+            SalaryRepo = new SalaryRepository(Paths);
             AuditRepo = new AuditRepository(Paths);
             ImportService = new CatalogueImportService(Paths, ItemRepo);
             BackupService = new BackupService(Paths, SettingsRepo, AuditRepo);

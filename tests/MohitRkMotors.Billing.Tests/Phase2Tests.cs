@@ -411,5 +411,141 @@ namespace MohitRkMotors.Billing.Tests
             Assert.IsTrue(File.Exists(xlsxPath));
             Assert.IsTrue(File.Exists(pdfPath));
         }
+
+        [TestMethod]
+        public void SalaryModule_EmployeesAdvancesAndPayroll_WorkEndToEnd()
+        {
+            var salaryRepo = new SalaryRepository(_paths);
+
+            var empId = salaryRepo.SaveEmployee(new Employee
+            {
+                Name = "Ramesh Kumar",
+                Phone = "9829011122",
+                Role = "Head Mechanic",
+                SalaryType = SalaryType.Monthly,
+                BaseSalary = 15000m,
+                JoiningDate = new DateTime(2025, 4, 1),
+                IsActive = true,
+                Notes = "Senior engine specialist"
+            });
+            Assert.IsTrue(empId > 0);
+
+            var active = salaryRepo.GetEmployees();
+            Assert.AreEqual(1, active.Count);
+            Assert.AreEqual("Ramesh Kumar", active[0].Name);
+
+            // Record mid-month advance / khata
+            var advId = salaryRepo.RecordAdvance(empId, new DateTime(2026, 3, 10), 3000m, "Cash", "Festival advance");
+            Assert.IsTrue(advId > 0);
+
+            var summaryBefore = salaryRepo.GetEmployeeSalarySummary(empId, "2026-03");
+            Assert.AreEqual(15000m, summaryBefore.BaseSalary);
+            Assert.AreEqual(3000m, summaryBefore.PendingAdvances);
+            Assert.AreEqual(0m, summaryBefore.AlreadyPaidThisMonth);
+            Assert.AreEqual(12000m, summaryBefore.SuggestedNetPayable);
+
+            // Pay remaining salary and auto-settle pending advances
+            var payment = salaryRepo.PaySalary(new SalaryPayment
+            {
+                EmployeeId = empId,
+                SalaryMonth = "2026-03",
+                PaymentDate = new DateTime(2026, 4, 2),
+                BasePay = 15000m,
+                AdvanceDeducted = 3000m,
+                BonusAmount = 500m,
+                OtherDeduction = 0m,
+                NetPaid = 12500m,
+                PaymentMode = "UPI",
+                Notes = "March 2026 salary"
+            }, settleUnsettledAdvances: true);
+
+            Assert.IsTrue(payment.Id > 0);
+            Assert.AreEqual(0, salaryRepo.GetAdvances(empId, unsettledOnly: true).Count);
+
+            var summaryAfter = salaryRepo.GetEmployeeSalarySummary(empId, "2026-03");
+            Assert.AreEqual(0m, summaryAfter.PendingAdvances);
+            Assert.AreEqual(12500m, summaryAfter.AlreadyPaidThisMonth);
+            Assert.AreEqual(0m, summaryAfter.SuggestedNetPayable);
+
+            var history = salaryRepo.GetSalaryPayments("2026-03", empId);
+            Assert.AreEqual(1, history.Count);
+            Assert.AreEqual("Ramesh Kumar", history[0].EmployeeName);
+
+            // Deleting salary payment should un-settle the linked advance
+            salaryRepo.DeleteSalaryPayment(payment.Id);
+            Assert.AreEqual(0, salaryRepo.GetSalaryPayments("2026-03", empId).Count);
+            Assert.AreEqual(1, salaryRepo.GetAdvances(empId, unsettledOnly: true).Count);
+        }
+
+        [TestMethod]
+        public void PastBillsUpload_PreservesPastDatesAndNumbers_WithoutCorruptingCurrentSequence()
+        {
+            var settings = _settingsRepo.GetSettings();
+            settings.NextGstInvoiceSequence = 10;
+            settings.NextInvoiceSequence = 25;
+            settings.LastFinancialYearStart = 2026;
+            _settingsRepo.SaveSettings(settings);
+
+            var currentGst = new Invoice
+            {
+                BillType = BillType.TaxInvoice,
+                InvoiceDate = new DateTime(2026, 5, 12),
+                CustomerNameSnapshot = "Current Year Buyer",
+                PlaceOfSupply = "08-Rajasthan"
+            };
+            currentGst.Items.Add(new InvoiceItem { DescriptionSnapshot = "Oil Filter", HsnSacSnapshot = "8421", Quantity = 1, UnitPrice = 200m, TaxRatePercent = 18m });
+            InvoiceCalculator.CalculateInvoice(currentGst, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
+            var savedCurrentGst = _invoiceRepo.CreateInvoice(currentGst, settings);
+            Assert.AreEqual("GST-2026-27/0010", savedCurrentGst.InvoiceNumber);
+
+            // Upload a past-year GST bill with its original historical bill number
+            var pastGstCustom = new Invoice
+            {
+                InvoiceNumber = "OLD-GST-2024-99",
+                BillType = BillType.TaxInvoice,
+                InvoiceDate = new DateTime(2025, 2, 18),
+                CustomerNameSnapshot = "Old GST Buyer",
+                CustomerGstinSnapshot = "08ABCDE1234F1Z5",
+                PlaceOfSupply = "08-Rajasthan"
+            };
+            pastGstCustom.Items.Add(new InvoiceItem { DescriptionSnapshot = "Clutch Plate", HsnSacSnapshot = "8708", Quantity = 1, UnitPrice = 1500m, TaxRatePercent = 28m });
+            InvoiceCalculator.CalculateInvoice(pastGstCustom, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
+            var savedPastCustom = _invoiceRepo.CreateInvoice(pastGstCustom, settings);
+            Assert.AreEqual("OLD-GST-2024-99", savedPastCustom.InvoiceNumber);
+
+            // Upload a past-year Kachha bill without custom number (auto-numbered in past FY without resetting current FY)
+            var pastKachhaAuto = new Invoice
+            {
+                BillType = BillType.Estimate,
+                InvoiceDate = new DateTime(2025, 1, 10),
+                CustomerNameSnapshot = "Old Kachha Buyer"
+            };
+            pastKachhaAuto.Items.Add(new InvoiceItem { DescriptionSnapshot = "Seat Cover", Quantity = 1, UnitPrice = 450m });
+            InvoiceCalculator.CalculateInvoice(pastKachhaAuto, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
+            var savedPastKachha = _invoiceRepo.CreateInvoice(pastKachhaAuto, settings);
+            Assert.IsTrue(savedPastKachha.InvoiceNumber.StartsWith("2024-25/"));
+
+            // Current-year sequences must remain intact (GST next = 11, Estimate next = 25, FY = 2026)
+            Assert.AreEqual(11, settings.NextGstInvoiceSequence);
+            Assert.AreEqual(25, settings.NextInvoiceSequence);
+            Assert.AreEqual(2026, settings.LastFinancialYearStart);
+
+            // Verify next current-year Kachha bill still gets 25
+            var currentKachha = new Invoice
+            {
+                BillType = BillType.Estimate,
+                InvoiceDate = new DateTime(2026, 5, 13),
+                CustomerNameSnapshot = "Current Kachha Buyer"
+            };
+            currentKachha.Items.Add(new InvoiceItem { DescriptionSnapshot = "Horn", Quantity = 1, UnitPrice = 300m });
+            InvoiceCalculator.CalculateInvoice(currentKachha, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
+            var savedCurrentKachha = _invoiceRepo.CreateInvoice(currentKachha, settings);
+            Assert.AreEqual("2026-27/0025", savedCurrentKachha.InvoiceNumber);
+
+            // Past GST bill must be searchable & included in past-date CA GST Report (and past Kachha excluded)
+            var pastCaReport = _reportService.GenerateCaGstReport(new DateTime(2025, 1, 1), new DateTime(2025, 3, 31), settings);
+            Assert.AreEqual(1, pastCaReport.TotalGstInvoices);
+            Assert.AreEqual("OLD-GST-2024-99", pastCaReport.B2bRows[0].InvoiceNumber);
+        }
     }
 }

@@ -41,6 +41,7 @@
                     <TextBlock Text="MANAGEMENT" Foreground="#9CA3AF" FontSize="10" FontWeight="Bold" Margin="8,4,0,6" />
                     <Button x:Name="NavItemsBtn" Content="Item Catalogue" Click="NavItems_Click" Style="{StaticResource SidebarButton}" />
                     <Button x:Name="NavCustomersBtn" Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />
+                    <Button x:Name="NavSalaryBtn" Content="Staff &amp; Salary" Click="NavSalary_Click" Style="{StaticResource SidebarButton}" />
                     <Button x:Name="NavReportsBtn" Content="Sales &amp; GST Reports" Click="NavReports_Click" Style="{StaticResource SidebarButton}" />
                     <Button x:Name="NavBackupBtn" Content="Backup &amp; Restore" Click="NavBackup_Click" Style="{StaticResource SidebarButton}" />
                     <Button x:Name="NavAppStatusBtn" Content="App Status &amp; Info" Click="NavAppStatus_Click" Style="{StaticResource SidebarButton}" />

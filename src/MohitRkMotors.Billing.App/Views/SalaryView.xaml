@@ -1,0 +1,316 @@
+<UserControl x:Class="MohitRkMotors.Billing.App.Views.SalaryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel>
+                    <TextBlock Text="Staff &amp; Salary Management" FontSize="18" FontWeight="Bold" Foreground="#111827" />
+                    <TextBlock Text="Manage workshop staff, record mid-month advances, and disburse monthly or daily salaries." FontSize="12" Foreground="#4B5563" Margin="0,2,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="MonthlyTotalText" Text="Paid This Month: ₹0.00" FontSize="13.5" FontWeight="Bold" Foreground="#1E40AF" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock x:Name="PendingAdvancesTotalText" Text="Pending Advances: ₹0.00" FontSize="13" FontWeight="SemiBold" Foreground="#B45309" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <!-- TAB 1: PAY SALARY -->
+            <TabItem Header="Pay Salary" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.95*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="1.45*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Pay Salary Form -->
+                    <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Disburse Salary" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Select Employee *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <ComboBox x:Name="PayEmpCombo" DisplayMemberPath="DisplayLabel" SelectionChanged="PayEmpCombo_SelectionChanged" Margin="0,0,0,10" />
+
+                                <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,10">
+                                    <TextBlock x:Name="PayEmpInfoText" Text="Select an employee to view salary &amp; advance summary." FontSize="12" Foreground="#374151" TextWrapping="Wrap" />
+                                </Border>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Salary Month (YYYY-MM)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="PayMonthBox" TextChanged="PayMonthBox_TextChanged" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Pay Date" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <DatePicker x:Name="PayDatePicker" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Base Amount" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="PayBaseBox" TextChanged="PayCalcInput_Changed" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Advance Deduct" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="PayAdvDeductBox" Text="0" TextChanged="PayCalcInput_Changed" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Bonus / Extra" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="PayBonusBox" Text="0" TextChanged="PayCalcInput_Changed" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock x:Name="PayNetText" Text="Net Payable: ₹0.00" FontSize="14" FontWeight="Bold" Foreground="#1E40AF" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Amount Paid Now *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="PayAmountNowBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Payment Mode" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="PayModeCombo" SelectedIndex="0">
+                                            <ComboBoxItem Content="Cash" />
+                                            <ComboBoxItem Content="UPI" />
+                                            <ComboBoxItem Content="Bank" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox x:Name="SettleAdvancesCheck" Content="Mark pending advances as Settled on payout" IsChecked="True" Margin="0,0,0,8" />
+                                <TextBlock Text="Notes (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="PayNotesBox" Margin="0,0,0,12" />
+
+                                <Button Content="Record Salary Payment" Style="{StaticResource PrimaryButton}" Click="PaySalary_Click" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Right: Salary Payout History -->
+                    <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Salary History (Month):" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                                    <TextBox x:Name="HistoryMonthFilterBox" Width="95" Margin="0,0,8,0" />
+                                    <Button Content="Filter" Style="{StaticResource SecondaryButton}" Padding="10,4" Margin="0,0,6,0" Click="FilterSalaryHistory_Click" />
+                                    <Button Content="All" Style="{StaticResource SecondaryButton}" Padding="10,4" Click="ShowAllSalaryHistory_Click" />
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Delete Selected" Style="{StaticResource DangerButton}" Padding="10,4" Click="DeleteSalaryPayment_Click" />
+                            </DockPanel>
+
+                            <DataGrid x:Name="SalaryPaymentsGrid" Grid.Row="1" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Month" Binding="{Binding SalaryMonth}" Width="0.65*" />
+                                    <DataGridTextColumn Header="Date" Binding="{Binding PayDate, StringFormat=dd-MM-yy}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="1.15*" />
+                                    <DataGridTextColumn Header="Base" Binding="{Binding BaseAmount, StringFormat=0.00}" Width="0.75*" />
+                                    <DataGridTextColumn Header="Adv Ded" Binding="{Binding AdvanceDeducted, StringFormat=0.00}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Net" Binding="{Binding NetPayable, StringFormat=0.00}" Width="0.75*" />
+                                    <DataGridTextColumn Header="Paid" Binding="{Binding AmountPaid, StringFormat=0.00}" Width="0.75*" />
+                                    <DataGridTextColumn Header="Status" Binding="{Binding PayStatusLabel}" Width="0.6*" />
+                                    <DataGridTextColumn Header="Mode" Binding="{Binding PaymentMode}" Width="0.55*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 2: ADVANCES / KHATA -->
+            <TabItem Header="Advances / Khata" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="1.5*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+                        <StackPanel>
+                            <TextBlock Text="Give Salary Advance" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10" />
+                            <TextBlock Text="Employee *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="AdvEmpCombo" DisplayMemberPath="DisplayLabel" Margin="0,0,0,10" />
+
+                            <TextBlock Text="Date" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <DatePicker x:Name="AdvDatePicker" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Amount *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="AdvAmountBox" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Mode" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="AdvModeCombo" SelectedIndex="0">
+                                        <ComboBoxItem Content="Cash" />
+                                        <ComboBoxItem Content="UPI" />
+                                        <ComboBoxItem Content="Bank" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Notes (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="AdvNotesBox" Margin="0,0,0,14" />
+
+                            <Button Content="+ Record Advance" Style="{StaticResource PrimaryButton}" Click="RecordAdvance_Click" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <CheckBox x:Name="PendingAdvOnlyCheck" Content="Show Pending (Unsettled) Advances Only" VerticalAlignment="Center" Checked="AdvFilter_Changed" Unchecked="AdvFilter_Changed" />
+                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Delete Selected" Style="{StaticResource DangerButton}" Padding="10,4" Click="DeleteAdvance_Click" />
+                            </DockPanel>
+                            <DataGrid x:Name="AdvancesGrid" Grid.Row="1" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding AdvanceDate, StringFormat=dd-MM-yyyy}" Width="0.8*" />
+                                    <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="1.2*" />
+                                    <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=0.00}" Width="0.8*" />
+                                    <DataGridTextColumn Header="Mode" Binding="{Binding PaymentMode}" Width="0.65*" />
+                                    <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="1.3*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 3: EMPLOYEES MASTER -->
+            <TabItem Header="Employees" Padding="14,7" FontSize="13" FontWeight="SemiBold">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.45*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="0.95*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="EmpSearchBox" Width="190" Margin="0,0,8,0" KeyDown="EmpSearchBox_KeyDown" />
+                                    <Button Content="Search" Style="{StaticResource SecondaryButton}" Padding="10,4" Margin="0,0,10,0" Click="EmpSearch_Click" />
+                                    <CheckBox x:Name="ShowInactiveEmpCheck" Content="Show Inactive" VerticalAlignment="Center" Checked="EmpFilter_Changed" Unchecked="EmpFilter_Changed" />
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="+ New Employee" Style="{StaticResource PrimaryButton}" Padding="10,5" Click="NewEmployee_Click" />
+                            </DockPanel>
+                            <DataGrid x:Name="EmployeesGrid" Grid.Row="1" IsReadOnly="True" SelectionChanged="EmployeesGrid_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.3*" />
+                                    <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="0.9*" />
+                                    <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="0.9*" />
+                                    <DataGridTextColumn Header="Type" Binding="{Binding SalaryTypeLabel}" Width="0.75*" />
+                                    <DataGridTextColumn Header="Base Salary" Binding="{Binding BaseSalary, StringFormat=0.00}" Width="0.85*" />
+                                    <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="55" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="2" Background="White" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" Padding="16">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock x:Name="EmpEditorTitle" Text="Add New Employee" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,12" />
+
+                                <TextBlock Text="Full Name *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EmpNameBox" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Phone Number" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EmpPhoneBox" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Role / Designation" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <ComboBox x:Name="EmpRoleCombo" IsEditable="True" Text="Mechanic" Margin="0,0,0,10">
+                                    <ComboBoxItem Content="Mechanic" />
+                                    <ComboBoxItem Content="Denter" />
+                                    <ComboBoxItem Content="Painter" />
+                                    <ComboBoxItem Content="Electrician" />
+                                    <ComboBoxItem Content="Helper" />
+                                    <ComboBoxItem Content="Washer" />
+                                    <ComboBoxItem Content="Supervisor" />
+                                    <ComboBoxItem Content="Manager" />
+                                </ComboBox>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Salary Type" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="EmpSalaryTypeCombo" SelectedIndex="0">
+                                            <ComboBoxItem Content="Monthly" Tag="Monthly" />
+                                            <ComboBoxItem Content="Daily Wage" Tag="Daily" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Base Salary *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="EmpBaseSalaryBox" Text="0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Joining Date" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <DatePicker x:Name="EmpJoinDatePicker" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Notes (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="EmpNotesBox" Margin="0,0,0,14" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Save Employee" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="SaveEmployee_Click" />
+                                    <Button x:Name="EmpToggleActiveBtn" Content="Deactivate" Style="{StaticResource DangerButton}" Visibility="Collapsed" Click="ToggleEmployeeActive_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

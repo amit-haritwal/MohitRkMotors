@@ -29,6 +29,10 @@
                         <TextBlock Text="Bill / Invoice No." FontSize="11" Foreground="#6B7280" />
                         <TextBlock x:Name="InvoiceNumberText" Text="11562" FontSize="15" FontWeight="Bold" Foreground="#B91C1C" />
                     </StackPanel>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Past Bill # (Optional)" FontSize="11" Foreground="#6B7280" />
+                        <TextBox x:Name="CustomBillNoBox" Width="120" ToolTip="Leave blank for auto-number. Enter old bill no. when uploading past bills." />
+                    </StackPanel>
                     <StackPanel>
                         <TextBlock Text="Date" FontSize="11" Foreground="#6B7280" />
                         <DatePicker x:Name="InvoiceDatePicker" Width="130" />

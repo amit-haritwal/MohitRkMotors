@@ -46,6 +46,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV4(conn);
                 }
+                if (currentVersion < 5)
+                {
+                    ApplyMigrationV5(conn);
+                }
             }
         }
 
@@ -303,6 +307,75 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (4, @ts, 'Kachha vs GST separation: IsGstCustomer, HsnSacCode, PlaceOfSupply, IsInterState');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV5(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                const string ddl = @"
+                    CREATE TABLE IF NOT EXISTS Employees (
+                        EmployeeId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        Name TEXT NOT NULL,
+                        Phone TEXT NOT NULL DEFAULT '',
+                        Role TEXT NOT NULL DEFAULT 'Mechanic',
+                        SalaryType INTEGER NOT NULL DEFAULT 0,
+                        BaseSalary REAL NOT NULL DEFAULT 0,
+                        JoiningDate TEXT NOT NULL,
+                        Notes TEXT NOT NULL DEFAULT '',
+                        IsActive INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL,
+                        UpdatedAt TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_Employees_Name ON Employees(Name);
+
+                    CREATE TABLE IF NOT EXISTS SalaryAdvances (
+                        AdvanceId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        EmployeeId INTEGER NOT NULL REFERENCES Employees(EmployeeId) ON DELETE CASCADE,
+                        AdvanceDate TEXT NOT NULL,
+                        Amount REAL NOT NULL,
+                        PaymentMode TEXT NOT NULL DEFAULT 'Cash',
+                        Notes TEXT NOT NULL DEFAULT '',
+                        IsSettled INTEGER NOT NULL DEFAULT 0,
+                        SettledPayrollId INTEGER NULL,
+                        CreatedAt TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_SalaryAdvances_Emp ON SalaryAdvances(EmployeeId, IsSettled);
+
+                    CREATE TABLE IF NOT EXISTS SalaryPayments (
+                        SalaryPaymentId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        EmployeeId INTEGER NOT NULL REFERENCES Employees(EmployeeId) ON DELETE CASCADE,
+                        SalaryMonth TEXT NOT NULL,
+                        PayDate TEXT NOT NULL,
+                        BaseAmount REAL NOT NULL DEFAULT 0,
+                        DaysWorked REAL NOT NULL DEFAULT 30,
+                        AdvanceDeducted REAL NOT NULL DEFAULT 0,
+                        BonusOrOther REAL NOT NULL DEFAULT 0,
+                        NetPayable REAL NOT NULL DEFAULT 0,
+                        AmountPaid REAL NOT NULL DEFAULT 0,
+                        BalanceDue REAL NOT NULL DEFAULT 0,
+                        PaymentMode TEXT NOT NULL DEFAULT 'Cash',
+                        Notes TEXT NOT NULL DEFAULT '',
+                        CreatedAt TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_SalaryPayments_Month ON SalaryPayments(SalaryMonth DESC, EmployeeId);
+                ";
+
+                using (var cmd = new SQLiteCommand(ddl, conn, tx))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (5, @ts, 'Basic Salary Management: Employees, SalaryAdvances, SalaryPayments');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));

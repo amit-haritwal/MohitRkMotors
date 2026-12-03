@@ -25,7 +25,7 @@ namespace MohitRkMotors.Billing.App.Views
             _navButtons = new[]
             {
                 NavHomeBtn, NavNewInvoiceBtn, NavBillsSearchBtn,
-                NavItemsBtn, NavCustomersBtn, NavReportsBtn,
+                NavItemsBtn, NavCustomersBtn, NavSalaryBtn, NavReportsBtn,
                 NavBackupBtn, NavAppStatusBtn
             };
             RefreshShellHeader();
@@ -91,6 +91,13 @@ namespace MohitRkMotors.Billing.App.Views
             SetStatus("Viewing customers & account ledger");
         }
 
+        public void NavigateSalary()
+        {
+            HighlightActiveNav(NavSalaryBtn);
+            MainContent.Content = new SalaryView(_ctx, this);
+            SetStatus("Staff & Salary management");
+        }
+
         public void NavigateReports()
         {
             HighlightActiveNav(NavReportsBtn);
@@ -154,6 +161,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavBillsSearch_Click(object sender, RoutedEventArgs e) => NavigateBillsHistorySearch(focusSearch: true);
         private void NavItems_Click(object sender, RoutedEventArgs e) => NavigateItems();
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
+        private void NavSalary_Click(object sender, RoutedEventArgs e) => NavigateSalary();
         private void NavReports_Click(object sender, RoutedEventArgs e) => NavigateReports();
         private void NavBackup_Click(object sender, RoutedEventArgs e) => NavigateBackup();
         private void NavAppStatus_Click(object sender, RoutedEventArgs e) => NavigateAppStatus();

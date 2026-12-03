@@ -529,6 +529,7 @@ namespace MohitRkMotors.Billing.App.Views
 
             var invoice = new Invoice
             {
+                InvoiceNumber = string.IsNullOrWhiteSpace(CustomBillNoBox?.Text) ? null : CustomBillNoBox.Text.Trim(),
                 InvoiceDate = invoiceDateTime,
                 BillType = billType,
                 CustomerNameSnapshot = CustomerNameBox.Text?.Trim() ?? string.Empty,

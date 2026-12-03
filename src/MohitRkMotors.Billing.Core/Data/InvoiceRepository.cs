@@ -76,21 +76,39 @@ namespace MohitRkMotors.Billing.Core.Data
                     var fyStart = SettingsRepository.GetFinancialYearStartYear(invoice.InvoiceDate);
                     var isGst = invoice.BillType == BillType.TaxInvoice;
 
-                    int currentSeq;
+                    int currentSeq = 0;
+                    int lastFyRecorded = 0;
+                    bool isPastYearAutoNumber = false;
+                    bool usedCustomNumber = !string.IsNullOrWhiteSpace(invoice.InvoiceNumber);
                     string candidateNumber;
-                    if (isGst)
+
+                    if (usedCustomNumber)
+                    {
+                        candidateNumber = invoice.InvoiceNumber.Trim();
+                        if (InvoiceNumberExists(conn, tx, candidateNumber))
+                            throw new InvalidOperationException($"Bill / Invoice number '{candidateNumber}' already exists.");
+                    }
+                    else if (isGst)
                     {
                         currentSeq = GetIntSetting(conn, tx, nameof(BusinessSettings.NextGstInvoiceSequence), settings.NextGstInvoiceSequence);
-                        var lastGstFy = GetIntSetting(conn, tx, nameof(BusinessSettings.LastGstFinancialYearStart), settings.LastGstFinancialYearStart);
+                        lastFyRecorded = GetIntSetting(conn, tx, nameof(BusinessSettings.LastGstFinancialYearStart), settings.LastGstFinancialYearStart);
                         var gstPrefix = GetStringSetting(conn, tx, nameof(BusinessSettings.GstInvoicePrefix), settings.GstInvoicePrefix);
                         gstPrefix = string.IsNullOrWhiteSpace(gstPrefix) ? "RKM" : gstPrefix.Trim().ToUpperInvariant();
 
-                        if (settings.ResetGstSequenceByFinancialYear && lastGstFy != 0 && lastGstFy != fyStart)
+                        if (lastFyRecorded != 0 && fyStart < lastFyRecorded)
+                        {
+                            // Uploading a past-FY bill without a custom number: start from 1 for that past FY without touching current-year sequence
+                            isPastYearAutoNumber = true;
                             currentSeq = 1;
+                        }
+                        else if (settings.ResetGstSequenceByFinancialYear && lastFyRecorded != 0 && fyStart > lastFyRecorded)
+                        {
+                            currentSeq = 1;
+                        }
 
                         do
                         {
-                            candidateNumber = FormatGstInvoiceNumber(gstPrefix, fyStart, currentSeq, settings.ResetGstSequenceByFinancialYear);
+                            candidateNumber = FormatGstInvoiceNumber(gstPrefix, fyStart, currentSeq, settings.ResetGstSequenceByFinancialYear || isPastYearAutoNumber);
                             if (!InvoiceNumberExists(conn, tx, candidateNumber)) break;
                             currentSeq++;
                         } while (true);
@@ -98,16 +116,23 @@ namespace MohitRkMotors.Billing.Core.Data
                     else
                     {
                         currentSeq = GetIntSetting(conn, tx, nameof(BusinessSettings.NextInvoiceSequence), settings.NextInvoiceSequence);
-                        var lastFy = GetIntSetting(conn, tx, nameof(BusinessSettings.LastFinancialYearStart), settings.LastFinancialYearStart);
+                        lastFyRecorded = GetIntSetting(conn, tx, nameof(BusinessSettings.LastFinancialYearStart), settings.LastFinancialYearStart);
                         var prefix = GetStringSetting(conn, tx, nameof(BusinessSettings.InvoicePrefix), settings.InvoicePrefix);
                         prefix = (prefix ?? string.Empty).Trim().ToUpperInvariant();
 
-                        if (settings.ResetSequenceByFinancialYear && lastFy != 0 && lastFy != fyStart)
+                        if (lastFyRecorded != 0 && fyStart < lastFyRecorded)
+                        {
+                            isPastYearAutoNumber = true;
                             currentSeq = 1;
+                        }
+                        else if (settings.ResetSequenceByFinancialYear && lastFyRecorded != 0 && fyStart > lastFyRecorded)
+                        {
+                            currentSeq = 1;
+                        }
 
                         do
                         {
-                            candidateNumber = FormatInvoiceNumber(prefix, fyStart, currentSeq, settings.ResetSequenceByFinancialYear);
+                            candidateNumber = FormatInvoiceNumber(prefix, fyStart, currentSeq, settings.ResetSequenceByFinancialYear || isPastYearAutoNumber);
                             if (!InvoiceNumberExists(conn, tx, candidateNumber)) break;
                             currentSeq++;
                         } while (true);
@@ -234,19 +259,22 @@ namespace MohitRkMotors.Billing.Core.Data
                         }
                     }
 
-                    if (isGst)
+                    if (!usedCustomNumber && !isPastYearAutoNumber)
                     {
-                        UpsertSetting(conn, tx, nameof(BusinessSettings.NextGstInvoiceSequence), (currentSeq + 1).ToString(CultureInfo.InvariantCulture));
-                        UpsertSetting(conn, tx, nameof(BusinessSettings.LastGstFinancialYearStart), fyStart.ToString(CultureInfo.InvariantCulture));
-                        settings.NextGstInvoiceSequence = currentSeq + 1;
-                        settings.LastGstFinancialYearStart = fyStart;
-                    }
-                    else
-                    {
-                        UpsertSetting(conn, tx, nameof(BusinessSettings.NextInvoiceSequence), (currentSeq + 1).ToString(CultureInfo.InvariantCulture));
-                        UpsertSetting(conn, tx, nameof(BusinessSettings.LastFinancialYearStart), fyStart.ToString(CultureInfo.InvariantCulture));
-                        settings.NextInvoiceSequence = currentSeq + 1;
-                        settings.LastFinancialYearStart = fyStart;
+                        if (isGst)
+                        {
+                            UpsertSetting(conn, tx, nameof(BusinessSettings.NextGstInvoiceSequence), (currentSeq + 1).ToString(CultureInfo.InvariantCulture));
+                            UpsertSetting(conn, tx, nameof(BusinessSettings.LastGstFinancialYearStart), fyStart.ToString(CultureInfo.InvariantCulture));
+                            settings.NextGstInvoiceSequence = currentSeq + 1;
+                            settings.LastGstFinancialYearStart = fyStart;
+                        }
+                        else
+                        {
+                            UpsertSetting(conn, tx, nameof(BusinessSettings.NextInvoiceSequence), (currentSeq + 1).ToString(CultureInfo.InvariantCulture));
+                            UpsertSetting(conn, tx, nameof(BusinessSettings.LastFinancialYearStart), fyStart.ToString(CultureInfo.InvariantCulture));
+                            settings.NextInvoiceSequence = currentSeq + 1;
+                            settings.LastFinancialYearStart = fyStart;
+                        }
                     }
 
                     AuditRepository.Log(conn, tx, "CreateInvoice", "Invoice", invoice.InvoiceNumber,
