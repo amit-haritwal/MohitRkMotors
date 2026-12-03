@@ -522,14 +522,14 @@ namespace MohitRkMotors.Billing.Tests
             pastKachhaAuto.Items.Add(new InvoiceItem { DescriptionSnapshot = "Seat Cover", Quantity = 1, UnitPrice = 450m });
             InvoiceCalculator.CalculateInvoice(pastKachhaAuto, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
             var savedPastKachha = _invoiceRepo.CreateInvoice(pastKachhaAuto, settings);
-            Assert.IsTrue(savedPastKachha.InvoiceNumber.Contains("24-25/"));
+            Assert.AreEqual("2425-0001", savedPastKachha.InvoiceNumber);
 
             // Current-year sequences must remain intact (GST next = 11, Estimate next = 25, FY = 2026)
             Assert.AreEqual(11, settings.NextGstInvoiceSequence);
             Assert.AreEqual(25, settings.NextInvoiceSequence);
             Assert.AreEqual(2026, settings.LastFinancialYearStart);
 
-            // Verify next current-year Kachha bill still gets 25
+            // Verify next current-year Kachha bill still gets 0025
             var currentKachha = new Invoice
             {
                 BillType = BillType.Estimate,
@@ -539,7 +539,7 @@ namespace MohitRkMotors.Billing.Tests
             currentKachha.Items.Add(new InvoiceItem { DescriptionSnapshot = "Horn", Quantity = 1, UnitPrice = 300m });
             InvoiceCalculator.CalculateInvoice(currentKachha, settings.TaxMode, settings.DiscountStage, settings.RoundGrandTotalToNearestRupee);
             var savedCurrentKachha = _invoiceRepo.CreateInvoice(currentKachha, settings);
-            Assert.IsTrue(savedCurrentKachha.InvoiceNumber.EndsWith("26-27/0025"));
+            Assert.AreEqual("0025", savedCurrentKachha.InvoiceNumber);
 
             // Past GST bill must be searchable & included in past-date CA GST Report (and past Kachha excluded)
             var pastCaReport = _reportService.GenerateCaGstReport(new DateTime(2025, 1, 1), new DateTime(2025, 3, 31));
