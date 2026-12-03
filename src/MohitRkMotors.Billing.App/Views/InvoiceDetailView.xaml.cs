@@ -26,90 +26,7 @@ namespace MohitRkMotors.Billing.App.Views
             _shell = shell ?? throw new ArgumentNullException(nameof(shell));
 
             InitializeComponent();
-            LoadPrinters();
-            SelectPaperSize(_ctx.Settings.PaperSize);
             RefreshView();
-        }
-
-        private void SelectPaperSize(PaperSizeOption size)
-        {
-            var tag = size.ToString();
-            foreach (ComboBoxItem item in PaperSizeSelectorCombo.Items)
-            {
-                if (string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal))
-                {
-                    PaperSizeSelectorCombo.SelectedItem = item;
-                    return;
-                }
-            }
-            PaperSizeSelectorCombo.SelectedIndex = 1;
-        }
-
-        private PaperSizeOption GetSelectedPaperSize()
-        {
-            var tag = (PaperSizeSelectorCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-            return Enum.TryParse<PaperSizeOption>(tag, out var parsed) ? parsed : _ctx.Settings.PaperSize;
-        }
-
-        private BusinessSettings BuildEffectiveSettings()
-        {
-            var s = _ctx.Settings;
-            var selectedPaper = GetSelectedPaperSize();
-            if (selectedPaper == s.PaperSize) return s;
-
-            return new BusinessSettings
-            {
-                BusinessName = s.BusinessName,
-                BusinessTagline = s.BusinessTagline,
-                InvocationText = s.InvocationText,
-                DocumentTitle = s.DocumentTitle,
-                DefaultBillType = s.DefaultBillType,
-                LeftContactName = s.LeftContactName,
-                LeftContactPhone = s.LeftContactPhone,
-                RightContactName = s.RightContactName,
-                RightContactPhone = s.RightContactPhone,
-                Address = s.Address,
-                Phone = s.Phone,
-                Email = s.Email,
-                GSTIN = s.GSTIN,
-                BusinessStateCodeAndName = s.BusinessStateCodeAndName,
-                DefaultServiceSacCode = s.DefaultServiceSacCode,
-                LogoPath = s.LogoPath,
-                CurrencySymbol = s.CurrencySymbol,
-                DateFormat = s.DateFormat,
-                PaperSize = selectedPaper,
-                DefaultPrinter = s.DefaultPrinter,
-                EnablePaymentTracking = s.EnablePaymentTracking,
-                TermsAndConditions = s.TermsAndConditions
-            };
-        }
-
-        private void LoadPrinters()
-        {
-            PrinterSelectorCombo.Items.Clear();
-            string defaultName = _ctx.Settings.DefaultPrinter;
-
-            try
-            {
-                using (var server = new LocalPrintServer())
-                {
-                    if (string.IsNullOrWhiteSpace(defaultName))
-                    {
-                        try { defaultName = server.DefaultPrintQueue?.FullName; } catch { }
-                    }
-
-                    foreach (var q in server.GetPrintQueues())
-                    {
-                        PrinterSelectorCombo.Items.Add(q.FullName);
-                    }
-                }
-            }
-            catch { }
-
-            if (!string.IsNullOrWhiteSpace(defaultName) && PrinterSelectorCombo.Items.Contains(defaultName))
-                PrinterSelectorCombo.SelectedItem = defaultName;
-            else if (PrinterSelectorCombo.Items.Count > 0)
-                PrinterSelectorCombo.SelectedIndex = 0;
         }
 
         private void RefreshView()
@@ -180,7 +97,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
                 e.Handled = true;
-                PrintDirect_Click(sender, e);
+                PrintPreview_Click(sender, e);
             }
         }
 
@@ -194,22 +111,10 @@ namespace MohitRkMotors.Billing.App.Views
             _shell.NavigateEditInvoice(_invoice);
         }
 
-        private void PrintDirect_Click(object sender, RoutedEventArgs e)
+        private void PrintPreview_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                var selectedPrinter = PrinterSelectorCombo.SelectedItem?.ToString();
-                if (InvoiceDocumentBuilder.PrintInvoice(_invoice, BuildEffectiveSettings(), showDialog: false, overridePrinterName: selectedPrinter))
-                {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", _invoice.InvoiceNumber, $"Printed ({GetSelectedPaperSize()}) to {selectedPrinter ?? "Default"}");
-                    MessageBox.Show($"Bill {_invoice.InvoiceNumber} sent to printer.", "Print Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-            }
-            catch (Exception ex)
-            {
-                _ctx.Logger.LogError("PrintDirect", ex);
-                MessageBox.Show($"Printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            var preview = new PrintPreviewWindow(_invoice, _ctx) { Owner = _shell };
+            preview.ShowDialog();
         }
 
         private void ExportPdf_Click(object sender, RoutedEventArgs e)
@@ -227,8 +132,8 @@ namespace MohitRkMotors.Billing.App.Views
 
             try
             {
-                InvoicePdfExporter.ExportToPdf(_invoice, BuildEffectiveSettings(), dlg.FileName);
-                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF ({GetSelectedPaperSize()}) to {dlg.FileName}");
+                InvoicePdfExporter.ExportToPdf(_invoice, _ctx.Settings, dlg.FileName);
+                _ctx.AuditRepo.Log("ExportPdf", "Invoice", _invoice.InvoiceNumber, $"Exported PDF ({_ctx.Settings.PaperSize}) to {dlg.FileName}");
                 MessageBox.Show($"PDF saved to:\n{dlg.FileName}", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)

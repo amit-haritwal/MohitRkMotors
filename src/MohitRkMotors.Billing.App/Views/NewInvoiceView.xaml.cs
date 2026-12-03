@@ -848,29 +848,7 @@ namespace MohitRkMotors.Billing.App.Views
             if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
                 e.Handled = true;
-                SaveAndPrintInPlace();
-            }
-        }
-
-        private void SaveAndPrintInPlace()
-        {
-            var saved = SaveCurrentInvoice();
-            if (saved == null) return;
-
-            SaveBtn.Content = "Update Bill";
-            SavePrintBtn.Content = "Update & Print";
-            try
-            {
-                if (InvoiceDocumentBuilder.PrintInvoice(saved, _ctx.Settings, showDialog: false))
-                {
-                    _ctx.AuditRepo.Log("PrintInvoice", "Invoice", saved.InvoiceNumber, $"Printed directly ({_ctx.Settings.PaperSize})");
-                    _shell.SetStatus($"Saved & sent Bill {saved.InvoiceNumber} to printer.");
-                }
-            }
-            catch (Exception ex)
-            {
-                _ctx.Logger.LogError("PrintInvoice", ex);
-                MessageBox.Show($"Bill {saved.InvoiceNumber} was saved, but printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                SaveAndPreview_Click(sender, e);
             }
         }
 
@@ -886,7 +864,13 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void SaveAndPreview_Click(object sender, RoutedEventArgs e)
         {
-            SaveAndPrintInPlace();
+            var saved = SaveCurrentInvoice();
+            if (saved != null)
+            {
+                var preview = new PrintPreviewWindow(saved, _ctx) { Owner = _shell };
+                preview.ShowDialog();
+                _shell.NavigateHome();
+            }
         }
 
         private void SaveAndNew_Click(object sender, RoutedEventArgs e)

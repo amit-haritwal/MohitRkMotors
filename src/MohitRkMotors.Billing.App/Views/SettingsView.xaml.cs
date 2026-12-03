@@ -39,21 +39,10 @@ namespace MohitRkMotors.Billing.App.Views
             AdminStatusTab.Visibility = vis;
             AdminNumberingBorder.Visibility = vis;
             AdminFoldersBorder.Visibility = vis;
-            UnlockAdminBtn.Visibility = _isAdminUnlocked ? Visibility.Collapsed : Visibility.Visible;
 
             if (!_isAdminUnlocked)
             {
                 SettingsTabs.SelectedItem = BillingPrintTab;
-            }
-        }
-
-        private void UnlockAdmin_Click(object sender, RoutedEventArgs e)
-        {
-            if (_shell.VerifyAdminAccess("unlock Business, GST & Security settings"))
-            {
-                _isAdminUnlocked = true;
-                ApplyAccessMode();
-                _shell.SetStatus("Admin Settings Unlocked");
             }
         }
 

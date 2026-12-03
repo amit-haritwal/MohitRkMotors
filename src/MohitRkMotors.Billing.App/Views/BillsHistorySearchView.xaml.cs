@@ -283,18 +283,8 @@ namespace MohitRkMotors.Billing.App.Views
                     var full = _ctx.InvoiceRepo.GetById(selected[0].InvoiceId);
                     if (full != null)
                     {
-                        try
-                        {
-                            if (InvoiceDocumentBuilder.PrintInvoice(full, _ctx.Settings, showDialog: false))
-                            {
-                                _ctx.AuditRepo.Log("PrintInvoice", "Invoice", full.InvoiceNumber, $"Printed from history ({_ctx.Settings.PaperSize})");
-                                _shell.SetStatus($"Sent Bill {full.InvoiceNumber} to printer.");
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            MessageBox.Show($"Printing failed: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        }
+                        var preview = new PrintPreviewWindow(full, _ctx) { Owner = _shell };
+                        preview.ShowDialog();
                     }
                 }
             }
