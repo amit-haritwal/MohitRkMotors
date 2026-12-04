@@ -326,7 +326,7 @@ namespace MohitRkMotors.Billing.App.Printing
             }
             if (showTotalsRow)
             {
-                bodyEnd = DrawSummaryRowPdf(gfx, x0, bodyEnd, cols, $"Column Totals ({cur})", quote.PartsTotal, quote.OpenFitTotal, quote.DentCutTotal, quote.PaintingTotal, hdrBg, fontBold);
+                bodyEnd = DrawSummaryRowPdf(gfx, x0, bodyEnd, cols, $"Column Totals ({cur})", cfParts, cfOpen, cfDent, cfPaint, hdrBg, fontBold);
             }
 
             return bodyEnd;
