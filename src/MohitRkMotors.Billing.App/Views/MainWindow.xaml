@@ -30,6 +30,7 @@
                 <StackPanel DockPanel.Dock="Bottom" Margin="4,12,4,0">
                     <TextBlock Text="Shortcuts" Foreground="#9CA3AF" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
                     <TextBlock Text="Ctrl+N  New Invoice" Foreground="#D1D5DB" FontSize="11" />
+                    <TextBlock Text="Ctrl+Q  Ins. Quotation" Foreground="#D1D5DB" FontSize="11" />
                     <TextBlock Text="Ctrl+H  History" Foreground="#D1D5DB" FontSize="11" />
                     <TextBlock Text="Ctrl+F  Search" Foreground="#D1D5DB" FontSize="11" />
                 </StackPanel>
@@ -37,7 +38,8 @@
                 <StackPanel>
                     <Button x:Name="NavHomeBtn" Content="Home" Click="NavHome_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
                     <Button x:Name="NavNewInvoiceBtn" Content="New Invoice" Click="NavNewInvoice_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
-                    <Button x:Name="NavBillsSearchBtn" Content="Bills &amp; Search" Click="NavBillsSearch_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,14" />
+                    <Button x:Name="NavBillsSearchBtn" Content="Bills &amp; Search" Click="NavBillsSearch_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
+                    <Button x:Name="NavInsuranceQuotesBtn" Content="Insurance Quotations" Click="NavInsuranceQuotes_Click" Style="{StaticResource SidebarButton}" Margin="0,0,0,14" />
                     <TextBlock Text="MANAGEMENT" Foreground="#9CA3AF" FontSize="10" FontWeight="Bold" Margin="8,4,0,6" />
                     <Button x:Name="NavItemsBtn" Content="Item Catalogue" Click="NavItems_Click" Style="{StaticResource SidebarButton}" />
                     <Button x:Name="NavCustomersBtn" Content="Customers &amp; Ledger" Click="NavCustomers_Click" Style="{StaticResource SidebarButton}" />

@@ -58,6 +58,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV7(conn);
                 }
+                if (currentVersion < 8)
+                {
+                    ApplyMigrationV8(conn);
+                }
             }
         }
 
@@ -427,6 +431,89 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (7, @ts, 'GST PaidService tax, RoundOff, ReverseCharge, Garage & Insurance fields');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV8(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                const string ddl = @"
+                    CREATE TABLE IF NOT EXISTS InsuranceQuotations (
+                        QuotationId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        QuotationNumber TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                        QuotationDate TEXT NOT NULL,
+                        EstimateStage INTEGER NOT NULL DEFAULT 0,
+                        Status INTEGER NOT NULL DEFAULT 0,
+                        CustomerId INTEGER NULL REFERENCES Customers(CustomerId) ON DELETE SET NULL,
+                        CustomerName TEXT NOT NULL,
+                        Address TEXT NOT NULL DEFAULT '',
+                        Mobile TEXT NOT NULL DEFAULT '',
+                        Phone TEXT NOT NULL DEFAULT '',
+                        EngineNumber TEXT NOT NULL DEFAULT '',
+                        ChassisNumber TEXT NOT NULL DEFAULT '',
+                        PolicyNumber TEXT NOT NULL DEFAULT '',
+                        ClaimNumber TEXT NOT NULL DEFAULT '',
+                        InsuranceCompany TEXT NOT NULL DEFAULT '',
+                        SurveyorName TEXT NOT NULL DEFAULT '',
+                        SurveyorPhone TEXT NOT NULL DEFAULT '',
+                        VehicleRegNumber TEXT NOT NULL DEFAULT '',
+                        NormalizedVehicle TEXT NOT NULL DEFAULT '',
+                        VehicleModel TEXT NOT NULL DEFAULT '',
+                        Kilometers TEXT NOT NULL DEFAULT '',
+                        IncludeGst INTEGER NOT NULL DEFAULT 0,
+                        PartsGstRate REAL NOT NULL DEFAULT 18,
+                        LabourGstRate REAL NOT NULL DEFAULT 18,
+                        PartsTotal REAL NOT NULL DEFAULT 0,
+                        OpenFitTotal REAL NOT NULL DEFAULT 0,
+                        DentCutTotal REAL NOT NULL DEFAULT 0,
+                        PaintingTotal REAL NOT NULL DEFAULT 0,
+                        LabourTotal REAL NOT NULL DEFAULT 0,
+                        PartsGstAmount REAL NOT NULL DEFAULT 0,
+                        LabourGstAmount REAL NOT NULL DEFAULT 0,
+                        GrandTotal REAL NOT NULL DEFAULT 0,
+                        TermsAndConditions TEXT NOT NULL DEFAULT '',
+                        Notes TEXT NOT NULL DEFAULT '',
+                        ConvertedInvoiceId INTEGER NULL,
+                        CreatedAt TEXT NOT NULL,
+                        UpdatedAt TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_InsuranceQuotations_Date ON InsuranceQuotations(QuotationDate DESC, QuotationId DESC);
+                    CREATE INDEX IF NOT EXISTS IX_InsuranceQuotations_Vehicle ON InsuranceQuotations(NormalizedVehicle);
+                    CREATE INDEX IF NOT EXISTS IX_InsuranceQuotations_Policy ON InsuranceQuotations(PolicyNumber);
+
+                    CREATE TABLE IF NOT EXISTS InsuranceQuotationItems (
+                        QuotationItemId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        QuotationId INTEGER NOT NULL REFERENCES InsuranceQuotations(QuotationId) ON DELETE CASCADE,
+                        SerialNo INTEGER NOT NULL,
+                        ItemId INTEGER NULL REFERENCES Items(ItemId) ON DELETE SET NULL,
+                        Particulars TEXT NOT NULL,
+                        PartMaterialType TEXT NOT NULL DEFAULT '',
+                        Quantity REAL NOT NULL DEFAULT 1,
+                        PartRate REAL NOT NULL DEFAULT 0,
+                        PartsAmount REAL NOT NULL DEFAULT 0,
+                        OpeningFittingAmount REAL NOT NULL DEFAULT 0,
+                        DentingCuttingAmount REAL NOT NULL DEFAULT 0,
+                        PaintingAmount REAL NOT NULL DEFAULT 0,
+                        LineTotal REAL NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_InsuranceQuotationItems_QId ON InsuranceQuotationItems(QuotationId, SerialNo);
+                ";
+
+                using (var cmd = new SQLiteCommand(ddl, conn, tx))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (8, @ts, 'Separate Insurance Quotations & Multi-Column Labour Estimates');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));

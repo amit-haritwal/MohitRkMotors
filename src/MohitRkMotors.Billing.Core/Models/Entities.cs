@@ -248,6 +248,16 @@ namespace MohitRkMotors.Billing.Core.Models
         public string LicensedDeviceHash { get; set; } = string.Empty;
         public string LastBackupTimestamp { get; set; } = string.Empty;
         public string LastBackupStatus { get; set; } = "Never backed up";
+
+        // Separate Insurance Quotation Settings (isolated from Sales/GST bills)
+        public string InsuranceQuotationPrefix { get; set; } = string.Empty;
+        public int NextInsuranceQuotationSequence { get; set; } = 1114;
+        public string InsuranceQuotationTerms { get; set; } =
+            "1. The above said estimate is based on our inspection and does not cover any additional parts/labour which may be required after the work has been opened.\n" +
+            "2. All spare parts/labour charges which are not included in the above estimate shall be charged extra.\n" +
+            "3. Subject to Jaipur Jurisdiction only.\n" +
+            "4. Delivery at our workshop against payments.\n" +
+            "5. The above prices are not guaranteed and are for immediate acceptance only. Vehicles left at our workshop are parked, repaired and driven at owner's risk.";
     }
 
     public class DashboardSummary

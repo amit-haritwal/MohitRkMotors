@@ -189,6 +189,15 @@
                                         <TextBox x:Name="NextGstSeqBox" />
                                     </StackPanel>
                                     <CheckBox x:Name="GstFyResetCheck" Grid.Row="2" Grid.Column="4" Content="Reset GST by FY" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+
+                                    <StackPanel Grid.Row="4" Grid.Column="0">
+                                        <TextBlock Text="Insurance Quotation Prefix (Optional)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="InsQuotePrefixBox" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="4" Grid.Column="2">
+                                        <TextBlock Text="Next Insurance Quotation #" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="NextInsQuoteSeqBox" />
+                                    </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </Border>

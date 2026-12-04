@@ -110,6 +110,9 @@ namespace MohitRkMotors.Billing.Core.Data
             settings.LicensedDeviceHash = GetString(dict, nameof(settings.LicensedDeviceHash), settings.LicensedDeviceHash);
             settings.LastBackupTimestamp = GetString(dict, nameof(settings.LastBackupTimestamp), settings.LastBackupTimestamp);
             settings.LastBackupStatus = GetString(dict, nameof(settings.LastBackupStatus), settings.LastBackupStatus);
+            settings.InsuranceQuotationPrefix = GetString(dict, nameof(settings.InsuranceQuotationPrefix), settings.InsuranceQuotationPrefix);
+            settings.NextInsuranceQuotationSequence = GetInt(dict, nameof(settings.NextInsuranceQuotationSequence), settings.NextInsuranceQuotationSequence);
+            settings.InsuranceQuotationTerms = GetString(dict, nameof(settings.InsuranceQuotationTerms), settings.InsuranceQuotationTerms);
 
             return settings;
         }
@@ -174,7 +177,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 [nameof(settings.DeviceLockEnabled)] = settings.DeviceLockEnabled.ToString(),
                 [nameof(settings.LicensedDeviceHash)] = settings.LicensedDeviceHash ?? string.Empty,
                 [nameof(settings.LastBackupTimestamp)] = settings.LastBackupTimestamp ?? string.Empty,
-                [nameof(settings.LastBackupStatus)] = settings.LastBackupStatus ?? "Never backed up"
+                [nameof(settings.LastBackupStatus)] = settings.LastBackupStatus ?? "Never backed up",
+                [nameof(settings.InsuranceQuotationPrefix)] = settings.InsuranceQuotationPrefix == null ? string.Empty : settings.InsuranceQuotationPrefix.Trim().ToUpperInvariant(),
+                [nameof(settings.NextInsuranceQuotationSequence)] = Math.Max(1, settings.NextInsuranceQuotationSequence).ToString(CultureInfo.InvariantCulture),
+                [nameof(settings.InsuranceQuotationTerms)] = settings.InsuranceQuotationTerms ?? string.Empty
             };
 
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))

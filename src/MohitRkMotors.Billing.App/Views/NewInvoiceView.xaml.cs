@@ -119,8 +119,9 @@ namespace MohitRkMotors.Billing.App.Views
         private bool _isSaved;
         private long? _editingInvoiceId;
         private string _editingInvoiceNumber;
+        private long? _sourceQuotationId;
 
-        public NewInvoiceView(AppContextService ctx, MainWindow shell, Invoice editingInvoice = null)
+        public NewInvoiceView(AppContextService ctx, MainWindow shell, Invoice editingInvoice = null, bool isDraftFromQuotation = false, long? sourceQuotationId = null)
         {
             _ctx = ctx;
             _shell = shell;
@@ -133,6 +134,16 @@ namespace MohitRkMotors.Billing.App.Views
             if (editingInvoice != null)
             {
                 LoadEditingInvoice(editingInvoice);
+                if (isDraftFromQuotation)
+                {
+                    _editingInvoiceId = null;
+                    _editingInvoiceNumber = null;
+                    _sourceQuotationId = sourceQuotationId;
+                    InvoiceNumberText.Text = _ctx.InvoiceRepo.PreviewNextInvoiceNumber(_ctx.Settings, DateTime.Today, GetSelectedBillType());
+                    SaveBtn.Content = "Save Bill";
+                    SavePrintBtn.Content = "Save & Print";
+                    SaveAndNewBtn.Visibility = Visibility.Visible;
+                }
             }
         }
 
@@ -876,6 +887,16 @@ namespace MohitRkMotors.Billing.App.Views
                 _editingInvoiceId = saved.InvoiceId;
                 _editingInvoiceNumber = saved.InvoiceNumber;
                 InvoiceNumberText.Text = saved.InvoiceNumber;
+
+                if (!wasEditing && _sourceQuotationId.HasValue)
+                {
+                    try
+                    {
+                        _ctx.InsuranceQuotationRepo.UpdateStatus(_sourceQuotationId.Value, InsuranceQuotationStatus.ConvertedToBill, saved.InvoiceId);
+                    }
+                    catch { }
+                    _sourceQuotationId = null;
+                }
 
                 if (_ctx.Settings.AutoSavePdfOnInvoiceSave)
                 {

@@ -37,6 +37,7 @@ namespace MohitRkMotors.Billing.App.Views
 
         private void NewInvoice_Click(object sender, RoutedEventArgs e) => _shell.NavigateNewInvoice();
         private void BillsHistorySearch_Click(object sender, RoutedEventArgs e) => _shell.NavigateBillsHistorySearch(focusSearch: true);
+        private void InsuranceQuotations_Click(object sender, RoutedEventArgs e) => _shell.NavigateInsuranceQuotations();
         private void PendingBills_Click(object sender, RoutedEventArgs e) => _shell.NavigateBillsHistorySearch(focusSearch: false, initialPaymentFilter: Core.Models.PaymentStatusFilter.Pending);
     }
 }

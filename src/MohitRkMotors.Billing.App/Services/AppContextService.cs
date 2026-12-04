@@ -12,6 +12,7 @@ namespace MohitRkMotors.Billing.App.Services
         public ItemRepository ItemRepo { get; }
         public CustomerRepository CustomerRepo { get; }
         public InvoiceRepository InvoiceRepo { get; }
+        public InsuranceQuotationRepository InsuranceQuotationRepo { get; }
         public PaymentRepository PaymentRepo { get; }
         public SalaryRepository SalaryRepo { get; }
         public AuditRepository AuditRepo { get; }
@@ -31,6 +32,7 @@ namespace MohitRkMotors.Billing.App.Services
             ItemRepo = new ItemRepository(Paths);
             CustomerRepo = new CustomerRepository(Paths);
             InvoiceRepo = new InvoiceRepository(Paths);
+            InsuranceQuotationRepo = new InsuranceQuotationRepository(Paths);
             PaymentRepo = new PaymentRepository(Paths);
             SalaryRepo = new SalaryRepository(Paths);
             AuditRepo = new AuditRepository(Paths);

@@ -112,6 +112,8 @@ namespace MohitRkMotors.Billing.App.Views
             GstPrefixBox.Text = s.GstInvoicePrefix;
             NextGstSeqBox.Text = s.NextGstInvoiceSequence.ToString(CultureInfo.InvariantCulture);
             GstFyResetCheck.IsChecked = s.ResetGstSequenceByFinancialYear;
+            InsQuotePrefixBox.Text = s.InsuranceQuotationPrefix;
+            NextInsQuoteSeqBox.Text = s.NextInsuranceQuotationSequence.ToString(CultureInfo.InvariantCulture);
             CurrencyBox.Text = s.CurrencySymbol;
             DateFormatBox.Text = s.DateFormat;
             DefaultTaxBox.Text = s.DefaultTaxRate.ToString("0.##", CultureInfo.InvariantCulture);
@@ -306,6 +308,11 @@ namespace MohitRkMotors.Billing.App.Views
                     MessageBox.Show("Next GST invoice sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+                if (!int.TryParse(NextInsQuoteSeqBox.Text, out var nextInsSeq) || nextInsSeq < 1)
+                {
+                    MessageBox.Show("Next insurance quotation sequence must be a positive integer.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 if (!int.TryParse(BackupRetentionBox.Text, out var retention) || retention < 1)
                 {
                     MessageBox.Show("Backup retention count must be at least 1.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -348,6 +355,8 @@ namespace MohitRkMotors.Billing.App.Views
                 s.GstInvoicePrefix = string.IsNullOrWhiteSpace(GstPrefixBox.Text) ? "RKM" : GstPrefixBox.Text.Trim().ToUpperInvariant();
                 s.NextGstInvoiceSequence = nextGstSeq;
                 s.ResetGstSequenceByFinancialYear = GstFyResetCheck.IsChecked == true;
+                s.InsuranceQuotationPrefix = InsQuotePrefixBox.Text?.Trim().ToUpperInvariant() ?? string.Empty;
+                s.NextInsuranceQuotationSequence = nextInsSeq;
 
                 s.BackupFolder = BackupFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultBackupDirectory;
                 s.PermanentPdfFolder = PdfFolderBox.Text?.Trim() ?? _ctx.Paths.DefaultPdfDirectory;

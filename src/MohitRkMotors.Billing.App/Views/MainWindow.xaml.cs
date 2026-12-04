@@ -24,7 +24,7 @@ namespace MohitRkMotors.Billing.App.Views
             InitializeComponent();
             _navButtons = new[]
             {
-                NavHomeBtn, NavNewInvoiceBtn, NavBillsSearchBtn,
+                NavHomeBtn, NavNewInvoiceBtn, NavBillsSearchBtn, NavInsuranceQuotesBtn,
                 NavItemsBtn, NavCustomersBtn, NavSalaryBtn, NavReportsBtn,
                 NavBackupBtn, NavSettingsBtn, NavAppStatusBtn
             };
@@ -91,6 +91,30 @@ namespace MohitRkMotors.Billing.App.Views
             HighlightActiveNav(NavBillsSearchBtn);
             MainContent.Content = new BillsHistorySearchView(_ctx, this, focusSearch, initialPaymentFilter);
             SetStatus("Invoice History & Search — type to search live");
+        }
+
+        public void NavigateInsuranceQuotations()
+        {
+            HighlightActiveNav(NavInsuranceQuotesBtn);
+            MainContent.Content = new InsuranceQuotationsView(_ctx, this);
+            SetStatus("Insurance Quotations — separate from sales & GST bills");
+        }
+
+        public void NavigateInsuranceQuotationEditor(InsuranceQuotation quote = null)
+        {
+            HighlightActiveNav(NavInsuranceQuotesBtn);
+            MainContent.Content = new InsuranceQuotationEditorView(_ctx, this, quote);
+            SetStatus(quote != null && quote.QuotationId > 0
+                ? $"Editing Insurance Quotation #{quote.QuotationNumber}"
+                : "Creating new Insurance Quotation (Parts + Ope./Fitt + Dent/Cutt. + Painting)");
+        }
+
+        public void NavigateConvertQuotationToBill(Invoice draft, long quotationId)
+        {
+            if (draft == null) return;
+            HighlightActiveNav(NavNewInvoiceBtn);
+            MainContent.Content = new NewInvoiceView(_ctx, this, draft, isDraftFromQuotation: true, sourceQuotationId: quotationId);
+            SetStatus("Draft Bill pre-filled from approved Insurance Quotation — review and Save");
         }
 
         public void NavigateItems()
@@ -175,6 +199,7 @@ namespace MohitRkMotors.Billing.App.Views
         private void NavHome_Click(object sender, RoutedEventArgs e) => NavigateHome();
         private void NavNewInvoice_Click(object sender, RoutedEventArgs e) => NavigateNewInvoice();
         private void NavBillsSearch_Click(object sender, RoutedEventArgs e) => NavigateBillsHistorySearch(focusSearch: true);
+        private void NavInsuranceQuotes_Click(object sender, RoutedEventArgs e) => NavigateInsuranceQuotations();
         private void NavItems_Click(object sender, RoutedEventArgs e) => NavigateItems();
         private void NavCustomers_Click(object sender, RoutedEventArgs e) => NavigateCustomers();
         private void NavSalary_Click(object sender, RoutedEventArgs e) => NavigateSalary();
@@ -203,6 +228,7 @@ namespace MohitRkMotors.Billing.App.Views
             else if (Keyboard.Modifiers == ModifierKeys.Control)
             {
                 if (e.Key == Key.N) { NavigateNewInvoice(); e.Handled = true; }
+                else if (e.Key == Key.Q) { NavigateInsuranceQuotations(); e.Handled = true; }
                 else if (e.Key == Key.H) { NavigateBillsHistorySearch(focusSearch: false); e.Handled = true; }
                 else if (e.Key == Key.F) { NavigateBillsHistorySearch(focusSearch: true); e.Handled = true; }
             }
