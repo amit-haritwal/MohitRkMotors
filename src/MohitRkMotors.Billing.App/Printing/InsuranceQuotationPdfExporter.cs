@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.IO;
+using System.Linq;
 using MohitRkMotors.Billing.Core.Models;
 using MohitRkMotors.Billing.Core.Services;
 using PdfSharp.Drawing;
@@ -41,23 +41,23 @@ namespace MohitRkMotors.Billing.App.Printing
                             effectiveOrient == PageOrientationOption.Landscape ||
                             effectiveSize == PaperSizeOption.B5;
             var isA3 = effectiveSize == PaperSizeOption.A3 || effectiveSize == PaperSizeOption.B4 || effectiveSize == PaperSizeOption.Legal;
+            var denseMode = quote.Items != null && quote.Items.Count > 12;
 
-            var baseFont = isCompact ? 7.4 : (isA3 ? 10.0 : 8.4);
-            var fontBusiness = new XFont("Arial", isCompact ? 15 : (isA3 ? 21 : 18), XFontStyle.Bold);
-            var fontSub = new XFont("Arial", Math.Max(6.2, baseFont - 1.1), XFontStyle.Regular);
+            var baseFont = isCompact ? (denseMode ? 6.6 : 7.4) : (isA3 ? 10.2 : (denseMode ? 7.8 : 8.5));
+            var fontBusiness = new XFont("Arial", isCompact ? 13 : (isA3 ? 18 : 16), XFontStyle.Bold);
+            var fontSub = new XFont("Arial", Math.Max(6.4, baseFont - 1.0), XFontStyle.Regular);
             var fontBold = new XFont("Arial", baseFont, XFontStyle.Bold);
             var fontBody = new XFont("Arial", baseFont, XFontStyle.Regular);
-            var fontTitle = new XFont("Arial", baseFont + 1.8, XFontStyle.Bold);
-            var fontQNum = new XFont("Arial", baseFont + 1.0, XFontStyle.Bold);
-            var fontWatermark = new XFont("Arial", isCompact ? 26 : 36, XFontStyle.Bold);
+            var fontItalic = new XFont("Arial", Math.Max(6.4, baseFont - 1.0), XFontStyle.Italic);
+            var fontTitle = new XFont("Arial", baseFont + 3.0, XFontStyle.Bold);
             var cur = string.Equals(settings.CurrencySymbol, "₹") ? "Rs. " : settings.CurrencySymbol;
 
             var firstPageCapacity = effectiveOrient == PageOrientationOption.Landscape
-                ? (isCompact ? 10 : 14)
-                : (isCompact ? 13 : 20);
+                ? (isCompact ? 11 : 16)
+                : (isCompact ? 15 : 22);
             var contPageCapacity = effectiveOrient == PageOrientationOption.Landscape
-                ? (isCompact ? 15 : 22)
-                : (isCompact ? 20 : 30);
+                ? (isCompact ? 16 : 24)
+                : (isCompact ? 22 : 32);
 
             var allItems = quote.Items ?? new List<InsuranceQuotationItem>();
             var pageChunks = new List<List<InsuranceQuotationItem>>();
@@ -89,19 +89,29 @@ namespace MohitRkMotors.Billing.App.Printing
                 ConfigurePageSize(page, effectiveSize, effectiveOrient);
                 var gfx = XGraphics.FromPdfPage(page);
 
-                var margin = isCompact ? 16.0 : 24.0;
+                var margin = isCompact ? 14.0 : 22.0;
                 var x0 = margin;
                 var width = page.Width.Point - (margin * 2);
                 var xr = x0 + width;
+                var midX = x0 + width * 0.58;
+                var rw = xr - midX;
                 var y = margin;
+
+                // Top centered Title above outer box (exact Real_1 layout)
+                var titleLabel = quote.EstimateStage == InsuranceEstimateStage.Supplementary
+                    ? "SUPPLEMENTARY INSURANCE QUOTATION"
+                    : "INSURANCE QUOTATION / ESTIMATE";
+                gfx.DrawString(titleLabel, fontTitle, XBrushes.Black, new XRect(x0, y, width, 16), XStringFormats.TopCenter);
+                gfx.DrawString(totalPages > 1 ? $"Page {p + 1} of {totalPages}" : "Insurance Survey Estimate", fontItalic, XBrushes.Black, new XRect(x0, y + 3, width, 12), XStringFormats.TopRight);
+                y += 18;
 
                 if (isFirst)
                 {
-                    y = DrawFullHeaderPdf(gfx, quote, settings, x0, xr, width, y, isCompact, fontBusiness, fontTitle, fontBold, fontBody, fontSub, fontQNum);
+                    y = DrawConnectedHeaderBoxesPdf(gfx, quote, settings, x0, xr, midX, rw, width, y, isCompact, fontBusiness, fontBold, fontBody, fontSub);
                 }
                 else
                 {
-                    y = DrawContinuationHeaderPdf(gfx, quote, settings, x0, xr, width, y, p + 1, totalPages, fontBold);
+                    y = DrawContinuationStripPdf(gfx, quote, settings, x0, width, y, p + 1, totalPages, fontBold);
                 }
 
                 var cfParts = bfParts + chunk.Sum(x => x.PartsAmount);
@@ -109,19 +119,19 @@ namespace MohitRkMotors.Billing.App.Printing
                 var cfDent = bfDent + chunk.Sum(x => x.DentingCuttingAmount);
                 var cfPaint = bfPaint + chunk.Sum(x => x.PaintingAmount);
 
-                var footerReserve = isLast ? (quote.IncludeGst ? 148.0 : 124.0) : 22.0;
-                var tableBottomLimit = page.Height.Point - margin - footerReserve;
+                var sumReserve = isLast ? (isCompact ? 138.0 : 162.0) : 34.0;
+                var bodyTargetBottom = page.Height.Point - margin - sumReserve;
 
-                y = DrawTablePdf(
-                    gfx, quote, settings, cur, chunk, x0, xr, width, y, tableBottomLimit, isCompact,
-                    fontBold, fontBody, fontSub, fontWatermark,
+                y = DrawConnectedTablePdf(
+                    gfx, settings, cur, chunk, x0, xr, width, y, bodyTargetBottom, isCompact,
+                    fontBold, fontBody, fontSub,
                     showBf: !isFirst, bfParts, bfOpen, bfDent, bfPaint,
                     showCf: !isLast, cfParts, cfOpen, cfDent, cfPaint,
                     showTotalsRow: isLast);
 
                 if (isLast)
                 {
-                    DrawFooterPdf(gfx, quote, settings, cur, x0, xr, width, y + 6, page.Height.Point - margin, fontBold, fontBody, fontSub, fontTitle);
+                    DrawConnectedFooterAndSignatoryPdf(gfx, quote, settings, cur, x0, xr, midX, rw, width, y, fontTitle, fontBold, fontBody, fontSub);
                 }
 
                 bfParts = cfParts;
@@ -133,230 +143,202 @@ namespace MohitRkMotors.Billing.App.Printing
             document.Save(outputPath);
         }
 
-        private static double DrawFullHeaderPdf(
+        private static double DrawConnectedHeaderBoxesPdf(
             XGraphics gfx, InsuranceQuotation quote, BusinessSettings settings,
-            double x0, double xr, double width, double y, bool isCompact,
-            XFont fontBusiness, XFont fontTitle, XFont fontBold, XFont fontBody, XFont fontSub, XFont fontQNum)
+            double x0, double xr, double midX, double rw, double width, double y, bool isCompact,
+            XFont fontBusiness, XFont fontBold, XFont fontBody, XFont fontSub)
         {
-            if (!string.IsNullOrWhiteSpace(settings.GSTIN))
-                gfx.DrawString($"GSTIN : {settings.GSTIN}", fontBold, XBrushes.Black, new XRect(x0, y + 8, width * 0.35, 11), XStringFormats.TopLeft);
+            // Row 1: Seller (58%) | Meta (42%) — preserves GSTIN, State, Phone, Address just like Real_1
+            var r1Top = y;
+            var r1H = isCompact ? 64.0 : 72.0;
+            gfx.DrawRectangle(XPens.Black, x0, r1Top, width, r1H);
+            gfx.DrawLine(XPens.Black, midX, r1Top, midX, r1Top + r1H);
 
-            if (!string.IsNullOrWhiteSpace(settings.InvocationText))
+            double ly = r1Top + 5;
+            gfx.DrawString((settings.BusinessName ?? "R. K. MOTORS").ToUpperInvariant(), fontBusiness, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 16), XStringFormats.TopLeft);
+            ly += 15;
+            if (!string.IsNullOrWhiteSpace(settings.BusinessTagline))
             {
-                gfx.DrawString(settings.InvocationText, fontSub, XBrushes.Black, new XRect(x0, y, width, 10), XStringFormats.TopCenter);
-                y += 10;
+                gfx.DrawString(Truncate(settings.BusinessTagline, 64), fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 10;
             }
-            else
+            if (!string.IsNullOrWhiteSpace(settings.Address))
             {
-                y += 2;
+                gfx.DrawString(Truncate(settings.Address, 58), fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 10;
             }
-
-            var docTitle = quote.EstimateStage == InsuranceEstimateStage.Supplementary
-                ? "SUPPLEMENTARY QUOTATION"
-                : "QUOTATION";
-            gfx.DrawString(docTitle, fontTitle, XBrushes.Black, new XRect(x0, y, width, 14), XStringFormats.TopCenter);
-
             if (!string.IsNullOrWhiteSpace(settings.Phone))
-                gfx.DrawString($"(M) : {settings.Phone}", fontBold, XBrushes.Black, new XRect(x0, y + 1, width, 11), XStringFormats.TopRight);
+            {
+                gfx.DrawString($"Phone: {settings.Phone}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 10;
+            }
+            var gstState = !string.IsNullOrWhiteSpace(settings.GSTIN)
+                ? $"GSTIN: {settings.GSTIN}   |   State: {settings.BusinessStateCodeAndName}"
+                : $"State: {settings.BusinessStateCodeAndName}";
+            gfx.DrawString(gstState, fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 11), XStringFormats.TopLeft);
 
-            y += 14;
-            gfx.DrawString((settings.BusinessName ?? "R. K. MOTORS").ToUpperInvariant(), fontBusiness, XBrushes.Black, new XRect(x0, y, width, 20), XStringFormats.TopCenter);
-            y += isCompact ? 18 : 22;
+            double ry = r1Top + 5;
+            DrawKvPdf(gfx, midX, ry, rw, "Quotation No.:", quote.QuotationNumber, fontBody, fontBold); ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Date:", quote.QuotationDate.ToString(settings.DateFormat), fontBody, fontBold); ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Estimate Type:", quote.EstimateStage == InsuranceEstimateStage.Supplementary ? "Supplementary" : "Initial Survey", fontBody, fontBody); ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Policy No.:", DashIfEmpty(quote.PolicyNumber), fontBody, fontBold); ry += 12;
+            if (!string.IsNullOrWhiteSpace(quote.ClaimNumber))
+                DrawKvPdf(gfx, midX, ry, rw, "Claim No.:", quote.ClaimNumber, fontSub, fontSub);
 
-            // Two pill/rounded callout boxes
-            var leftBoxW = width * 0.52;
-            var gap = 10.0;
-            var rightBoxX = x0 + leftBoxW + gap;
-            var rightBoxW = xr - rightBoxX;
-            var boxH = isCompact ? 24.0 : 28.0;
+            y += r1H;
 
-            gfx.DrawRoundedRectangle(XPens.Black, x0, y, leftBoxW, boxH, 10, 10);
-            var tagline = string.IsNullOrWhiteSpace(settings.BusinessTagline)
-                ? "Car, Jeep & All Kinds of Four Wheeler Denting, Painting & Service etc."
-                : settings.BusinessTagline;
-            gfx.DrawString(Truncate(tagline, isCompact ? 62 : 76), fontSub, XBrushes.Black, new XRect(x0 + 6, y + 7, leftBoxW - 12, boxH - 10), XStringFormats.TopCenter);
+            // Row 2: INSURED / CUSTOMER (58%) | VEHICLE DETAILS (42%)
+            var r2H = isCompact ? 62.0 : 68.0;
+            gfx.DrawRectangle(XPens.Black, x0, y, width, r2H);
+            gfx.DrawLine(XPens.Black, midX, y, midX, y + r2H);
 
-            gfx.DrawRoundedRectangle(XPens.Black, rightBoxX, y, rightBoxW, boxH, 6, 6);
-            var addr = string.IsNullOrWhiteSpace(settings.Address)
-                ? "Jaisinghpura Mod, Ajmer Road, Bhankrota, Jaipur"
-                : settings.Address;
-            gfx.DrawString(Truncate(addr, isCompact ? 54 : 68), fontBold, XBrushes.Black, new XRect(rightBoxX + 6, y + 7, rightBoxW - 12, boxH - 10), XStringFormats.TopCenter);
+            ly = y + 4;
+            gfx.DrawString("INSURED / CUSTOMER:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 11;
+            gfx.DrawString($"M/s: {Truncate(quote.CustomerName?.ToUpperInvariant(), 48)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 12), XStringFormats.TopLeft); ly += 12;
+            var phoneJoined = string.Join(" / ", new[] { quote.Mobile, quote.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var addrPhone = string.Join("  |  ", new[] { quote.Address, string.IsNullOrWhiteSpace(phoneJoined) ? null : $"Mob: {phoneJoined}" }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (!string.IsNullOrWhiteSpace(addrPhone))
+            {
+                gfx.DrawString(Truncate(addrPhone, 58), fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 11;
+            }
+            if (!string.IsNullOrWhiteSpace(quote.InsuranceCompany))
+            {
+                gfx.DrawString($"Ins. at: {Truncate(quote.InsuranceCompany, 48)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 11), XStringFormats.TopLeft);
+                ly += 11;
+            }
+            if (!string.IsNullOrWhiteSpace(quote.SurveyorName) || !string.IsNullOrWhiteSpace(quote.SurveyorPhone))
+            {
+                var surv = string.Join(" - ", new[] { quote.SurveyorName, quote.SurveyorPhone }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                gfx.DrawString($"Surveyor: {Truncate(surv, 46)}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+            }
 
-            y += boxH + 6;
+            ry = y + 4;
+            gfx.DrawString("VEHICLE DETAILS:", fontSub, XBrushes.Black, new XRect(midX + 6, ry, rw - 12, 10), XStringFormats.TopLeft); ry += 11;
+            DrawKvPdf(gfx, midX, ry, rw, "Reg. No:", DashIfEmpty(quote.VehicleRegNumber), fontBody, fontBold); ry += 12;
+            DrawKvPdf(gfx, midX, ry, rw, "Model:", DashIfEmpty(quote.VehicleModel), fontBody, fontBody); ry += 12;
+            DrawKvPdf(gfx, midX, ry, rw, "Odometer:", string.IsNullOrWhiteSpace(quote.Kilometers) ? "-" : $"{quote.Kilometers} km", fontSub, fontSub); ry += 11;
+            var engCh = string.Join(" / ", new[] { quote.ChassisNumber, quote.EngineNumber }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (!string.IsNullOrWhiteSpace(engCh))
+                DrawKvPdf(gfx, midX, ry, rw, "Ch./Eng.:", engCh, fontSub, fontSub);
 
-            // Customer & Policy 2-column rounded boxes
-            var mGap = 6.0;
-            var mLeftW = width * 0.51;
-            var mRightX = x0 + mLeftW + mGap;
-            var mRightW = xr - mRightX;
-            var metaH = isCompact ? 56.0 : 62.0;
-
-            gfx.DrawRoundedRectangle(XPens.Black, x0, y, mLeftW, metaH, 5, 5);
-            gfx.DrawRoundedRectangle(XPens.Black, mRightX, y, mRightW, metaH, 5, 5);
-
-            var ly = y + 5;
-            gfx.DrawString($"M/s. {Truncate(quote.CustomerName?.ToUpperInvariant(), 42)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, mLeftW - 12, 12), XStringFormats.TopLeft);
-            ly += 13;
-            gfx.DrawString($"Address: {Truncate(DashIfEmpty(quote.Address), 46)}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, mLeftW - 12, 11), XStringFormats.TopLeft);
-            ly += 13;
-            gfx.DrawString($"Mob.: {Truncate(DashIfEmpty(quote.Mobile), 16)}", fontBody, XBrushes.Black, new XRect(x0 + 6, ly, mLeftW * 0.5, 11), XStringFormats.TopLeft);
-            gfx.DrawString($"Ph.: {Truncate(DashIfEmpty(quote.Phone), 16)}", fontBody, XBrushes.Black, new XRect(x0 + mLeftW * 0.52, ly, mLeftW * 0.44, 11), XStringFormats.TopLeft);
-            ly += 13;
-            gfx.DrawString($"Eng. No.: {Truncate(DashIfEmpty(quote.EngineNumber), 18)}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, mLeftW * 0.5, 11), XStringFormats.TopLeft);
-            gfx.DrawString($"Ch. No.: {Truncate(DashIfEmpty(quote.ChassisNumber), 18)}", fontSub, XBrushes.Black, new XRect(x0 + mLeftW * 0.52, ly, mLeftW * 0.44, 11), XStringFormats.TopLeft);
-
-            var ry = y + 5;
-            gfx.DrawString("Quotation No.", fontBody, XBrushes.Black, new XRect(mRightX + 6, ry, 58, 12), XStringFormats.TopLeft);
-            var redBrush = new XSolidBrush(XColor.FromArgb(185, 28, 28));
-            gfx.DrawString(DashIfEmpty(quote.QuotationNumber), fontQNum, redBrush, new XRect(mRightX + 62, ry - 1, 75, 13), XStringFormats.TopLeft);
-            gfx.DrawString($"Date: {quote.QuotationDate.ToString(settings.DateFormat)}", fontBold, XBrushes.Black, new XRect(mRightX, ry, mRightW - 6, 12), XStringFormats.TopRight);
-            ry += 13;
-            var pol = string.IsNullOrWhiteSpace(quote.ClaimNumber)
-                ? $"Policy No.: {DashIfEmpty(quote.PolicyNumber)}"
-                : $"Policy: {DashIfEmpty(quote.PolicyNumber)} | Claim: {quote.ClaimNumber}";
-            gfx.DrawString(Truncate(pol, 44), fontBold, XBrushes.Black, new XRect(mRightX + 6, ry, mRightW - 12, 11), XStringFormats.TopLeft);
-            ry += 13;
-            var ins = string.IsNullOrWhiteSpace(quote.SurveyorName)
-                ? $"Ins. at: {DashIfEmpty(quote.InsuranceCompany)}"
-                : $"Ins. at: {quote.InsuranceCompany} (Surv: {quote.SurveyorName})";
-            gfx.DrawString(Truncate(ins, 44), fontBold, XBrushes.Black, new XRect(mRightX + 6, ry, mRightW - 12, 11), XStringFormats.TopLeft);
-            ry += 13;
-            gfx.DrawString($"Reg. No.: {Truncate(DashIfEmpty(quote.VehicleRegNumber), 16)}", fontBold, XBrushes.Black, new XRect(mRightX + 6, ry, mRightW * 0.5, 11), XStringFormats.TopLeft);
-            var modelKm = string.IsNullOrWhiteSpace(quote.Kilometers) ? DashIfEmpty(quote.VehicleModel) : $"{quote.VehicleModel} ({quote.Kilometers}km)";
-            gfx.DrawString($"Model: {Truncate(modelKm, 22)}", fontSub, XBrushes.Black, new XRect(mRightX + mRightW * 0.48, ry, mRightW * 0.49, 11), XStringFormats.TopLeft);
-
-            return y + metaH + 6;
+            return y + r2H;
         }
 
-        private static double DrawContinuationHeaderPdf(
+        private static double DrawContinuationStripPdf(
             XGraphics gfx, InsuranceQuotation quote, BusinessSettings settings,
-            double x0, double xr, double width, double y, int pageNo, int totalPages, XFont fontBold)
+            double x0, double width, double y, int pageNo, int totalPages, XFont fontBold)
         {
-            gfx.DrawRectangle(XPens.Black, x0, y, width, 18);
-            gfx.DrawString($"{(settings.BusinessName ?? "R. K. MOTORS").ToUpperInvariant()} — QUOTATION #{quote.QuotationNumber} | M/s: {quote.CustomerName} | Reg: {quote.VehicleRegNumber}", fontBold, XBrushes.Black, new XRect(x0 + 6, y + 3, width - 80, 12), XStringFormats.TopLeft);
+            var bg = new XSolidBrush(XColor.FromArgb(243, 244, 246));
+            gfx.DrawRectangle(XPens.Black, bg, x0, y, width, 18);
+            gfx.DrawString($"{(settings.BusinessName ?? "R. K. MOTORS").ToUpperInvariant()}  |  Quotation #{quote.QuotationNumber}  |  M/s: {quote.CustomerName}  |  Reg: {quote.VehicleRegNumber}",
+                fontBold, XBrushes.Black, new XRect(x0 + 6, y + 3, width - 80, 12), XStringFormats.TopLeft);
             gfx.DrawString($"Page {pageNo} of {totalPages}", fontBold, XBrushes.Black, new XRect(x0, y + 3, width - 6, 12), XStringFormats.TopRight);
-            return y + 22;
+            return y + 18;
         }
 
-        private static double DrawTablePdf(
-            XGraphics gfx, InsuranceQuotation quote, BusinessSettings settings, string cur, List<InsuranceQuotationItem> rows,
-            double x0, double xr, double width, double y, double bottomLimit, bool isCompact,
-            XFont fontBold, XFont fontBody, XFont fontSub, XFont fontWatermark,
+        private static double DrawConnectedTablePdf(
+            XGraphics gfx, BusinessSettings settings, string cur, List<InsuranceQuotationItem> rows,
+            double x0, double xr, double width, double y, double bodyTargetBottom, bool isCompact,
+            XFont fontBold, XFont fontBody, XFont fontSub,
             bool showBf, decimal bfParts, decimal bfOpen, decimal bfDent, decimal bfPaint,
-            bool showCf, decimal cfParts, decimal cfOpen, decimal cfDent, decimal cfPaint, bool showTotalsRow)
+            bool showCf, decimal cfParts, decimal cfOpen, decimal cfDent, decimal cfPaint,
+            bool showTotalsRow)
         {
-            double cSno = isCompact ? 24 : 30;
+            double cIdx = isCompact ? 20 : 26;
             double cQty = isCompact ? 28 : 36;
-            double cAmt = isCompact ? 48 : 62;
-            double cOpen = isCompact ? 44 : 56;
-            double cDent = isCompact ? 46 : 58;
-            double cPaint = isCompact ? 46 : 58;
-            double cPart = width - (cSno + cQty + cAmt + cOpen + cDent + cPaint);
-            double[] cols = { cSno, cPart, cQty, cAmt, cOpen, cDent, cPaint };
-
-            var tblTop = y;
-            var hdrH1 = 13.0;
-            var hdrH2 = 13.0;
-            var hdrTotalH = hdrH1 + hdrH2;
+            double cParts = isCompact ? 50 : 64;
+            double cOpen = isCompact ? 46 : 58;
+            double cDent = isCompact ? 48 : 60;
+            double cPaint = isCompact ? 48 : 60;
+            double cDesc = width - (cIdx + cQty + cParts + cOpen + cDent + cPaint);
+            double[] cols = { cIdx, cDesc, cQty, cParts, cOpen, cDent, cPaint };
 
             var hdrBg = new XSolidBrush(XColor.FromArgb(243, 244, 246));
-            var darkBg = new XSolidBrush(XColor.FromArgb(31, 41, 55));
+            var hdrH1 = 12.0;
+            var hdrH2 = 12.0;
+            var hdrTotalH = hdrH1 + hdrH2;
 
-            var labourStartX = x0 + cSno + cPart + cQty + cAmt;
-            var labourWidth = cOpen + cDent + cPaint;
+            gfx.DrawRectangle(XPens.Black, hdrBg, x0, y, width, hdrTotalH);
 
-            // Draw first 4 headers spanning both rows
-            gfx.DrawRectangle(XPens.Black, hdrBg, x0, y, cSno + cPart + cQty + cAmt, hdrTotalH);
-            gfx.DrawRectangle(XPens.Black, darkBg, labourStartX, y, labourWidth, hdrH1);
-            gfx.DrawRectangle(XPens.Black, hdrBg, labourStartX, y + hdrH1, labourWidth, hdrH2);
+            var labourStartX = x0 + cIdx + cDesc + cQty + cParts;
+            gfx.DrawLine(XPens.Black, labourStartX, y + hdrH1, xr, y + hdrH1);
 
-            gfx.DrawString("S.No.", fontBold, XBrushes.Black, new XRect(x0, y, cSno, hdrTotalH), XStringFormats.Center);
-            gfx.DrawString("PARTICULARS", fontBold, XBrushes.Black, new XRect(x0 + cSno, y, cPart, hdrTotalH), XStringFormats.Center);
-            gfx.DrawString("Qty.", fontBold, XBrushes.Black, new XRect(x0 + cSno + cPart, y, cQty, hdrTotalH), XStringFormats.Center);
-            gfx.DrawString("Amount", fontBold, XBrushes.Black, new XRect(x0 + cSno + cPart + cQty, y + 3, cAmt, 10), XStringFormats.TopCenter);
-            gfx.DrawString("(Parts)", fontSub, XBrushes.Black, new XRect(x0 + cSno + cPart + cQty, y + 13, cAmt, 10), XStringFormats.TopCenter);
+            gfx.DrawString("#", fontBold, XBrushes.Black, new XRect(x0, y, cIdx, hdrTotalH), XStringFormats.Center);
+            gfx.DrawString("Particulars", fontBold, XBrushes.Black, new XRect(x0 + cIdx, y, cDesc, hdrTotalH), XStringFormats.Center);
+            gfx.DrawString("Qty", fontBold, XBrushes.Black, new XRect(x0 + cIdx + cDesc, y, cQty, hdrTotalH), XStringFormats.Center);
+            gfx.DrawString("Parts Amt", fontBold, XBrushes.Black, new XRect(x0 + cIdx + cDesc + cQty, y, cParts, hdrTotalH), XStringFormats.Center);
 
-            gfx.DrawString("LABOUR  |  CHARGE  |  (AMOUNT)", fontSub, XBrushes.White, new XRect(labourStartX, y, labourWidth, hdrH1), XStringFormats.Center);
+            gfx.DrawString("LABOUR CHARGES", fontSub, XBrushes.Black, new XRect(labourStartX, y, cOpen + cDent + cPaint, hdrH1), XStringFormats.Center);
             gfx.DrawString("Ope./Fitt", fontSub, XBrushes.Black, new XRect(labourStartX, y + hdrH1, cOpen, hdrH2), XStringFormats.Center);
             gfx.DrawString("Dent/Cutt.", fontSub, XBrushes.Black, new XRect(labourStartX + cOpen, y + hdrH1, cDent, hdrH2), XStringFormats.Center);
             gfx.DrawString("Painting", fontSub, XBrushes.Black, new XRect(labourStartX + cOpen + cDent, y + hdrH1, cPaint, hdrH2), XStringFormats.Center);
 
+            double hx = x0;
+            for (var i = 0; i < cols.Length - 1; i++)
+            {
+                hx += cols[i];
+                var topLineY = (i >= 4) ? (y + hdrH1) : y;
+                gfx.DrawLine(XPens.Black, hx, topLineY, hx, y + hdrTotalH);
+            }
+
             y += hdrTotalH;
             var bodyTop = y;
-            var rowH = isCompact ? 13.5 : 15.5;
-            var extraRows = (showBf ? 1 : 0) + (showCf ? 1 : 0) + (showTotalsRow ? 1 : 0);
-            var minBodyBottom = Math.Max(bodyTop + (rows.Count + extraRows) * rowH, bottomLimit);
-
-            // Subtle diagonal watermark inside items body BEFORE item rows
-            var bodyMidX = x0 + width / 2.0;
-            var bodyMidY = bodyTop + (minBodyBottom - bodyTop) / 2.0;
-            var state = gfx.Save();
-            gfx.TranslateTransform(bodyMidX, bodyMidY);
-            gfx.RotateTransform(-26);
-            gfx.DrawString((settings.BusinessName ?? "R. K. MOTORS").ToUpperInvariant(), fontWatermark,
-                new XSolidBrush(XColor.FromArgb(232, 235, 239)), new XRect(-200, -25, 400, 50), XStringFormats.Center);
-            gfx.Restore(state);
 
             if (showBf)
             {
-                y = DrawSummaryRowPdf(gfx, x0, y, cols, "Brought Forward (B/F) from Previous Page", bfParts, bfOpen, bfDent, bfPaint, hdrBg, fontSub, isTopRule: false);
+                y = DrawSummaryRowPdf(gfx, x0, y, cols, "Brought Forward (B/F) from Previous Page", bfParts, bfOpen, bfDent, bfPaint, hdrBg, fontSub);
             }
 
-            var lightRowPen = new XPen(XColor.FromArgb(215, 219, 224), 0.4);
+            var rowH = isCompact ? 13.0 : 15.0;
             foreach (var it in rows)
             {
                 var desc = string.IsNullOrWhiteSpace(it.PartMaterialType)
                     ? it.Particulars
                     : $"{it.Particulars} [{it.PartMaterialType}]";
-                var qtyText = (it.PartsAmount > 0m || it.PartRate > 0m || it.Quantity != 1m) ? $"{it.Quantity:0.##}" : string.Empty;
+                var qtyText = (it.PartsAmount > 0m || it.PartRate > 0m || it.Quantity != 1m) ? $"{it.Quantity:0.##}" : "-";
 
                 double cx = x0;
                 gfx.DrawString(it.SerialNo.ToString(), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[0], rowH), XStringFormats.TopCenter); cx += cols[0];
-                gfx.DrawString(Truncate(desc, isCompact ? 34 : 46), fontBody, XBrushes.Black, new XRect(cx + 4, y + 2, cols[1] - 6, rowH), XStringFormats.TopLeft); cx += cols[1];
+                gfx.DrawString(Truncate((desc ?? string.Empty).ToUpperInvariant(), isCompact ? 34 : 44), fontBold, XBrushes.Black, new XRect(cx + 3, y + 2, cols[1] - 6, rowH), XStringFormats.TopLeft); cx += cols[1];
                 gfx.DrawString(qtyText, fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[2], rowH), XStringFormats.TopCenter); cx += cols[2];
-                gfx.DrawString(FmtAmt(it.PartsAmount), fontBold, XBrushes.Black, new XRect(cx, y + 2, cols[3] - 4, rowH), XStringFormats.TopRight); cx += cols[3];
-                gfx.DrawString(FmtAmt(it.OpeningFittingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[4] - 4, rowH), XStringFormats.TopRight); cx += cols[4];
-                gfx.DrawString(FmtAmt(it.DentingCuttingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[5] - 4, rowH), XStringFormats.TopRight); cx += cols[5];
-                gfx.DrawString(FmtAmt(it.PaintingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[6] - 4, rowH), XStringFormats.TopRight);
-
+                gfx.DrawString(FmtAmt(it.PartsAmount), fontBold, XBrushes.Black, new XRect(cx, y + 2, cols[3] - 3, rowH), XStringFormats.TopRight); cx += cols[3];
+                gfx.DrawString(FmtAmt(it.OpeningFittingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[4] - 3, rowH), XStringFormats.TopRight); cx += cols[4];
+                gfx.DrawString(FmtAmt(it.DentingCuttingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[5] - 3, rowH), XStringFormats.TopRight); cx += cols[5];
+                gfx.DrawString(FmtAmt(it.PaintingAmount), fontBody, XBrushes.Black, new XRect(cx, y + 2, cols[6] - 3, rowH), XStringFormats.TopRight);
                 y += rowH;
-                gfx.DrawLine(lightRowPen, x0, y, xr, y);
             }
 
-            var summarySpace = ((showCf ? 1 : 0) + (showTotalsRow ? 1 : 0)) * rowH;
-            var tableBodyEndY = Math.Max(y, minBodyBottom - summarySpace);
+            var footerBandReserve = (showCf || showTotalsRow) ? 16.0 : 0.0;
+            var bodyEnd = Math.Max(y + 10.0, bodyTargetBottom - footerBandReserve);
 
-            if (showCf)
-            {
-                tableBodyEndY = DrawSummaryRowPdf(gfx, x0, tableBodyEndY, cols, "Carried Forward (C/F) to Next Page", cfParts, cfOpen, cfDent, cfPaint, hdrBg, fontSub, isTopRule: true);
-            }
-            if (showTotalsRow)
-            {
-                tableBodyEndY = DrawSummaryRowPdf(gfx, x0, tableBodyEndY, cols, $"Column Sub-Totals ({cur})", quote.PartsTotal, quote.OpenFitTotal, quote.DentCutTotal, quote.PaintingTotal, hdrBg, fontBold, isTopRule: true);
-            }
-
-            // Draw full vertical column dividers cleanly from header through bottom of table
-            gfx.DrawRectangle(XPens.Black, x0, tblTop, width, tableBodyEndY - tblTop);
+            gfx.DrawRectangle(XPens.Black, x0, bodyTop, width, bodyEnd - bodyTop);
             double divX = x0;
             for (var c = 0; c < cols.Length - 1; c++)
             {
                 divX += cols[c];
-                var startY = (c >= 4) ? (tblTop + hdrH1) : tblTop;
-                gfx.DrawLine(XPens.Black, divX, startY, divX, tableBodyEndY);
+                gfx.DrawLine(XPens.Black, divX, bodyTop, divX, bodyEnd);
             }
 
-            return tableBodyEndY;
+            if (showCf)
+            {
+                bodyEnd = DrawSummaryRowPdf(gfx, x0, bodyEnd, cols, "Carried Forward (C/F) to Next Page", cfParts, cfOpen, cfDent, cfPaint, hdrBg, fontSub);
+            }
+            if (showTotalsRow)
+            {
+                bodyEnd = DrawSummaryRowPdf(gfx, x0, bodyEnd, cols, $"Column Totals ({cur})", quote.PartsTotal, quote.OpenFitTotal, quote.DentCutTotal, quote.PaintingTotal, hdrBg, fontBold);
+            }
+
+            return bodyEnd;
         }
 
         private static double DrawSummaryRowPdf(
             XGraphics gfx, double x0, double y, double[] cols, string label,
-            decimal parts, decimal open, decimal dent, decimal paint, XBrush bg, XFont font, bool isTopRule)
+            decimal parts, decimal open, decimal dent, decimal paint, XBrush bg, XFont font)
         {
-            var h = 15.0;
+            var h = 16.0;
             var totalW = cols.Sum();
-            gfx.DrawRectangle(bg, x0, y, totalW, h);
-            if (isTopRule) gfx.DrawLine(XPens.Black, x0, y, x0 + totalW, y);
-            gfx.DrawLine(XPens.Black, x0, y + h, x0 + totalW, y + h);
+            gfx.DrawRectangle(XPens.Black, bg, x0, y, totalW, h);
 
             var lblW = cols[0] + cols[1] + cols[2];
             gfx.DrawString(label, font, XBrushes.Black, new XRect(x0 + 4, y + 3, lblW - 8, h), XStringFormats.TopRight);
@@ -365,72 +347,73 @@ namespace MohitRkMotors.Billing.App.Printing
             decimal[] vals = { parts, open, dent, paint };
             for (var i = 0; i < 4; i++)
             {
-                gfx.DrawString($"{vals[i]:N2}", font, XBrushes.Black, new XRect(cx, y + 3, cols[3 + i] - 4, h), XStringFormats.TopRight);
+                gfx.DrawLine(XPens.Black, cx, y, cx, y + h);
+                gfx.DrawString($"{vals[i]:N2}", font, XBrushes.Black, new XRect(cx, y + 3, cols[3 + i] - 3, h), XStringFormats.TopRight);
                 cx += cols[3 + i];
             }
 
             return y + h;
         }
 
-        private static void DrawFooterPdf(
+        private static void DrawConnectedFooterAndSignatoryPdf(
             XGraphics gfx, InsuranceQuotation quote, BusinessSettings settings, string cur,
-            double x0, double xr, double width, double y, double maxBottomY,
-            XFont fontBold, XFont fontBody, XFont fontSub, XFont fontTitle)
+            double x0, double xr, double midX, double rw, double width, double sumTop,
+            XFont fontTitle, XFont fontBold, XFont fontBody, XFont fontSub)
         {
-            var leftW = width * 0.56;
-            var gap = 10.0;
-            var rightX = x0 + leftW + gap;
-            var rightW = xr - rightX;
+            var ry = sumTop + 6;
+            DrawKvPdf(gfx, midX, ry, rw, "Parts Total:", $"{cur}{quote.PartsTotal:N2}", fontBody, fontBold); ry += 13;
+            DrawKvPdf(gfx, midX, ry, rw, "Labour Total:", $"{cur}{quote.LabourTotal:N2}", fontBody, fontBold); ry += 13;
 
-            var ly = y;
-            gfx.DrawString($"Amount in Words: INR {NumberToWordsConverter.ToIndianCurrencyWords(quote.GrandTotal)}", fontBold, XBrushes.Black, new XRect(x0, ly, leftW, 20), XStringFormats.TopLeft);
-            ly += 18;
+            if (quote.IncludeGst)
+            {
+                DrawKvPdf(gfx, midX, ry, rw, $"Parts GST ({quote.PartsGstRate:0.##}%):", $"{cur}{quote.PartsGstAmount:N2}", fontBody, fontBody); ry += 12;
+                DrawKvPdf(gfx, midX, ry, rw, $"Labour GST ({quote.LabourGstRate:0.##}%):", $"{cur}{quote.LabourGstAmount:N2}", fontBody, fontBody); ry += 12;
+            }
+
+            gfx.DrawLine(XPens.Black, midX, ry + 2, xr, ry + 2);
+            ry += 6;
+            gfx.DrawString(quote.IncludeGst ? "G.Total (Incl. GST):" : "G.Total (Parts + Labour):", fontBold, XBrushes.Black, new XRect(midX + 6, ry + 1, rw * 0.55, 13), XStringFormats.TopLeft);
+            gfx.DrawString($"{cur}{quote.GrandTotal:N2}", fontTitle, XBrushes.Black, new XRect(midX, ry, rw - 6, 14), XStringFormats.TopRight);
+            ry += 18;
+
+            var ly = sumTop + 6;
+            gfx.DrawString("ESTIMATED AMOUNT IN WORDS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 11;
+            gfx.DrawString($"INR {NumberToWordsConverter.ToIndianCurrencyWords(quote.GrandTotal)}", fontBold, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 22), XStringFormats.TopLeft); ly += 22;
 
             var terms = string.IsNullOrWhiteSpace(quote.TermsAndConditions)
                 ? settings.InsuranceQuotationTerms
                 : quote.TermsAndConditions;
             if (!string.IsNullOrWhiteSpace(terms))
             {
-                gfx.DrawString("Terms & Conditions :", fontBold, XBrushes.Black, new XRect(x0, ly, leftW, 10), XStringFormats.TopLeft);
-                ly += 10;
-                var lines = terms.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines.Take(6))
+                gfx.DrawString("TERMS & CONDITIONS:", fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 10), XStringFormats.TopLeft); ly += 10;
+                var termLines = terms.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var line in termLines.Take(5))
                 {
-                    if (ly + 9 > maxBottomY) break;
-                    gfx.DrawString(Truncate(line, 74), fontSub, XBrushes.Black, new XRect(x0, ly, leftW, 9), XStringFormats.TopLeft);
+                    gfx.DrawString(Truncate(line, 66), fontSub, XBrushes.Black, new XRect(x0 + 6, ly, (midX - x0) - 12, 9), XStringFormats.TopLeft);
                     ly += 9;
                 }
             }
 
-            var ry = y;
-            var boxTop = ry;
-            ry += 5;
-            gfx.DrawString("Parts Total:", fontBody, XBrushes.Black, new XRect(rightX + 6, ry, rightW * 0.55, 11), XStringFormats.TopLeft);
-            gfx.DrawString($"{cur}{quote.PartsTotal:N2}", fontBold, XBrushes.Black, new XRect(rightX, ry, rightW - 6, 11), XStringFormats.TopRight);
-            ry += 13;
-
-            gfx.DrawString("Labour Total:", fontBody, XBrushes.Black, new XRect(rightX + 6, ry, rightW * 0.55, 11), XStringFormats.TopLeft);
-            gfx.DrawString($"{cur}{quote.LabourTotal:N2}", fontBold, XBrushes.Black, new XRect(rightX, ry, rightW - 6, 11), XStringFormats.TopRight);
-            ry += 13;
-
-            if (quote.IncludeGst)
+            if (!string.IsNullOrWhiteSpace(quote.Notes))
             {
-                gfx.DrawString($"Parts GST ({quote.PartsGstRate:0.##}%):", fontSub, XBrushes.Black, new XRect(rightX + 6, ry, rightW * 0.55, 10), XStringFormats.TopLeft);
-                gfx.DrawString($"{cur}{quote.PartsGstAmount:N2}", fontSub, XBrushes.Black, new XRect(rightX, ry, rightW - 6, 10), XStringFormats.TopRight);
-                ry += 11;
-                gfx.DrawString($"Labour GST ({quote.LabourGstRate:0.##}%):", fontSub, XBrushes.Black, new XRect(rightX + 6, ry, rightW * 0.55, 10), XStringFormats.TopLeft);
-                gfx.DrawString($"{cur}{quote.LabourGstAmount:N2}", fontSub, XBrushes.Black, new XRect(rightX, ry, rightW - 6, 10), XStringFormats.TopRight);
-                ry += 12;
+                gfx.DrawString($"Remarks: {Truncate(quote.Notes, 58)}", fontSub, XBrushes.Black, new XRect(x0 + 6, ly + 1, (midX - x0) - 12, 10), XStringFormats.TopLeft);
+                ly += 11;
             }
 
-            gfx.DrawLine(XPens.Black, rightX, ry, xr, ry);
-            ry += 4;
-            gfx.DrawString(quote.IncludeGst ? "G.Total (Parts+Lab+GST)" : "G.Total (Parts + Labour)", fontBold, XBrushes.Black, new XRect(rightX + 6, ry + 1, rightW * 0.55, 13), XStringFormats.TopLeft);
-            gfx.DrawString($"{cur}{quote.GrandTotal:N2}", fontTitle, XBrushes.Black, new XRect(rightX, ry, rightW - 6, 14), XStringFormats.TopRight);
-            ry += 18;
-            gfx.DrawRectangle(XPens.Black, rightX, boxTop, rightW, ry - boxTop);
+            var sumH = Math.Max(ry - sumTop, (ly + 4) - sumTop);
+            gfx.DrawRectangle(XPens.Black, x0, sumTop, width, sumH);
+            gfx.DrawLine(XPens.Black, midX, sumTop, midX, sumTop + sumH);
+            var y = sumTop + sumH;
 
-            gfx.DrawString($"For : {settings.BusinessName}", fontBold, XBrushes.Black, new XRect(rightX, ry + 16, rightW - 2, 13), XStringFormats.TopRight);
+            gfx.DrawString("Customer / Surveyor Signature", fontSub, XBrushes.Black, new XRect(x0 + 6, y + 26, 160, 12), XStringFormats.TopLeft);
+            gfx.DrawString($"For : {settings.BusinessName}", fontBold, XBrushes.Black, new XRect(x0, y + 8, width - 6, 13), XStringFormats.TopRight);
+            gfx.DrawString("Authorised Signatory", fontSub, XBrushes.Black, new XRect(x0, y + 26, width - 6, 11), XStringFormats.TopRight);
+        }
+
+        private static void DrawKvPdf(XGraphics gfx, double x, double y, double w, string label, string value, XFont labelFont, XFont valFont)
+        {
+            gfx.DrawString(label, labelFont, XBrushes.Black, new XRect(x + 6, y, w * 0.45, 12), XStringFormats.TopLeft);
+            gfx.DrawString(Truncate(value ?? string.Empty, 28), valFont, XBrushes.Black, new XRect(x, y, w - 6, 12), XStringFormats.TopRight);
         }
 
         private static string FmtAmt(decimal val) => val > 0.009m ? $"{val:N2}" : string.Empty;
