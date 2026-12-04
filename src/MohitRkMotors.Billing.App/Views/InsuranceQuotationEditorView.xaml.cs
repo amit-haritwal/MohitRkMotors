@@ -663,7 +663,7 @@ namespace MohitRkMotors.Billing.App.Views
                 ItemId = item.ItemId,
                 Particulars = item.Name
             };
-            line.SetInitialPartPrice(1m, item.DefaultUnitPrice, item.DefaultUnitPrice);
+            line.SetInitialPartPrice(1m, item.SellingPrice, item.SellingPrice);
             AddLineInternal(line);
             FeedbackText.Text = $"Added '{item.Name}'. Enter Ope./Fitt, Dent/Cutt., or Painting amounts if applicable.";
             RecalculateTotals();

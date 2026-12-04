@@ -124,7 +124,7 @@ namespace MohitRkMotors.Billing.App.Printing
                         Width = contentWidth,
                         Height = contentHeight,
                         Stretch = Stretch.Uniform,
-                        StretchDirection = Stretch.DownOnly,
+                        StretchDirection = StretchDirection.DownOnly,
                         Child = root
                     };
                 }

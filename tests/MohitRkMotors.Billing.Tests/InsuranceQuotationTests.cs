@@ -110,13 +110,13 @@ namespace MohitRkMotors.Billing.Tests
             Assert.AreEqual("1115", _quoteRepo.PreviewNextNumber(reloadedSettings));
 
             // Strict isolation from normal Invoices & GST reports
-            Assert.AreEqual(0, _invoiceRepo.Search().Items.Count);
+            Assert.AreEqual(0, _invoiceRepo.Search("", InvoiceSearchType.Universal).Count);
             Assert.AreEqual(0, _invoiceRepo.GetDashboardSummary(reloadedSettings).TotalInvoiceCount);
             var sales = _reportService.GenerateSalesReport(new DateTime(2026, 8, 1), new DateTime(2026, 8, 31));
             Assert.AreEqual(0, sales.TotalBills);
             Assert.AreEqual(0m, sales.GrandTotal);
             var ca = _reportService.GenerateCaGstReport(new DateTime(2026, 8, 1), new DateTime(2026, 8, 31));
-            Assert.AreEqual(0, ca.TotalInvoices);
+            Assert.AreEqual(0, ca.ActiveGstInvoiceCount);
             Assert.AreEqual(0m, ca.TotalTaxableValue);
 
             // Search by policy, vehicle reg, insurer
