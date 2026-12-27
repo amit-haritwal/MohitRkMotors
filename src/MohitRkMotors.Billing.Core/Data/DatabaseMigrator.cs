@@ -62,6 +62,10 @@ namespace MohitRkMotors.Billing.Core.Data
                 {
                     ApplyMigrationV8(conn);
                 }
+                if (currentVersion < 9)
+                {
+                    ApplyMigrationV9(conn);
+                }
             }
         }
 
@@ -514,6 +518,39 @@ namespace MohitRkMotors.Billing.Core.Data
 
                 using (var verCmd = new SQLiteCommand(
                     "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (8, @ts, 'Separate Insurance Quotations & Multi-Column Labour Estimates');",
+                    conn, tx))
+                {
+                    verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));
+                    verCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        private static void ApplyMigrationV9(SQLiteConnection conn)
+        {
+            using (var tx = conn.BeginTransaction())
+            {
+                const string ddl = @"
+                    CREATE TABLE IF NOT EXISTS InvoiceVersions (
+                        VersionId INTEGER PRIMARY KEY AUTOINCREMENT,
+                        InvoiceId INTEGER NOT NULL REFERENCES Invoices(InvoiceId) ON DELETE RESTRICT,
+                        VersionNumber INTEGER NOT NULL,
+                        ReplacedAt TEXT NOT NULL,
+                        ReplacedBy TEXT NOT NULL DEFAULT '',
+                        SnapshotXml TEXT NOT NULL,
+                        UNIQUE (InvoiceId, VersionNumber)
+                    );
+                ";
+
+                using (var cmd = new SQLiteCommand(ddl, conn, tx))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+
+                using (var verCmd = new SQLiteCommand(
+                    "INSERT INTO SchemaVersions (Version, AppliedAt, Description) VALUES (9, @ts, 'Keep every earlier version of an edited bill');",
                     conn, tx))
                 {
                     verCmd.Parameters.AddWithValue("@ts", DateTime.UtcNow.ToString("o"));

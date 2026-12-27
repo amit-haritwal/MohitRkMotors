@@ -31,6 +31,9 @@
 - Use **Customers & Ledger** to inspect customer balances and export **Customer Statement PDF**.
 - Use **Sales & GST Reports** to generate Bills, GST Tax Slab (CGST/SGST), and Item-Wise Sales reports and export to **Excel (.xlsx)** or **PDF**.
 
+- Bills cannot be deleted. Use **Edit Bill** to correct one, or **Cancel Bill** to void it.
+- Every edit keeps the earlier bill. Open the bill and click **Old Versions** to view, print, or export any of them.
+
 ## 6. Backup & External Drive Safety
 - Go to **Backup & Restore** to run a manual integrity-checked backup or enable **Automatic Daily Backup** in Settings.
 - **Important:** Regularly copy a backup to a USB pendrive or external hard drive so your records remain safe if the PC's hard drive fails.

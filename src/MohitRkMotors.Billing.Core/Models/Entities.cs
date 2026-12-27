@@ -158,6 +158,19 @@ namespace MohitRkMotors.Billing.Core.Models
         }
     }
 
+    /// <summary>A bill exactly as it was before an edit replaced it.</summary>
+    public class InvoiceVersion
+    {
+        public long VersionId { get; set; }
+        public long InvoiceId { get; set; }
+        public int VersionNumber { get; set; }
+        public DateTime ReplacedAt { get; set; }
+        public string ReplacedBy { get; set; } = string.Empty;
+        public Invoice Snapshot { get; set; }
+
+        public string DisplayReplacedAt => ReplacedAt.ToLocalTime().ToString("dd-MM-yyyy hh:mm tt");
+    }
+
     public class InvoiceItem
     {
         public long InvoiceItemId { get; set; }

@@ -1,0 +1,26 @@
+<Window x:Class="MohitRkMotors.Billing.App.Views.InvoiceVersionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="780" Height="440"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="White">
+    <DockPanel Margin="16">
+        <TextBlock x:Name="IntroText" DockPanel.Dock="Top" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+            <Button Content="View / Print" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="View_Click" />
+            <Button Content="Export PDF" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportPdf_Click" />
+            <Button Content="Close" Style="{StaticResource SecondaryButton}" IsCancel="True" />
+        </StackPanel>
+        <DataGrid x:Name="VersionsGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Version" Binding="{Binding VersionNumber}" Width="0.5*" />
+                <DataGridTextColumn Header="Changed On" Binding="{Binding DisplayReplacedAt}" Width="1.2*" />
+                <DataGridTextColumn Header="Customer" Binding="{Binding Snapshot.CustomerNameSnapshot}" Width="1.4*" />
+                <DataGridTextColumn Header="Items" Binding="{Binding Snapshot.Items.Count}" Width="0.45*" />
+                <DataGridTextColumn Header="Grand Total" Binding="{Binding Snapshot.GrandTotal, StringFormat=0.00}" Width="0.8*" />
+                <DataGridTextColumn Header="Paid" Binding="{Binding Snapshot.AmountPaid, StringFormat=0.00}" Width="0.7*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

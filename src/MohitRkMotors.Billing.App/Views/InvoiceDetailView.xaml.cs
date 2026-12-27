@@ -97,6 +97,10 @@ namespace MohitRkMotors.Billing.App.Views
             PayRefBox.IsEnabled = canAddPay;
             AddPaymentBtn.IsEnabled = canAddPay;
 
+            var versionCount = _ctx.InvoiceRepo.GetVersions(_invoice.InvoiceId).Count;
+            VersionsBtn.Content = $"Old Versions ({versionCount})";
+            VersionsBtn.IsEnabled = versionCount > 0;
+
             var creditNotes = _ctx.InvoiceRepo.GetCreditNotesForInvoice(_invoice.InvoiceId);
             ReturnBtn.Content = creditNotes.Count > 0
                 ? $"Returns / Credit Note ({creditNotes.Count})"
@@ -127,6 +131,11 @@ namespace MohitRkMotors.Billing.App.Views
         private void EditBill_Click(object sender, RoutedEventArgs e)
         {
             _shell.NavigateEditInvoice(_invoice);
+        }
+
+        private void Versions_Click(object sender, RoutedEventArgs e)
+        {
+            new InvoiceVersionsWindow(_invoice, _ctx) { Owner = _shell }.ShowDialog();
         }
 
         private void PrintPreview_Click(object sender, RoutedEventArgs e)
@@ -337,23 +346,6 @@ namespace MohitRkMotors.Billing.App.Views
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Cancellation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        private void DeleteBill_Click(object sender, RoutedEventArgs e)
-        {
-            if (MessageBox.Show($"Permanently DELETE bill {_invoice.InvoiceNumber} ({_invoice.CustomerNameSnapshot})?\n\nThis removes the bill, its items, and payment records forever.", "Confirm Permanent Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-                return;
-
-            try
-            {
-                _ctx.InvoiceRepo.DeleteInvoice(_invoice.InvoiceId, _ctx.Settings.EnableStockTracking);
-                _shell.NavigateBillsHistorySearch(focusSearch: false);
-                MessageBox.Show($"Bill {_invoice.InvoiceNumber} permanently deleted.", "Deleted", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

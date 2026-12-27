@@ -400,32 +400,5 @@ namespace MohitRkMotors.Billing.App.Views
             MiniExcel.SaveAs(dlg.FileName, new Dictionary<string, object> { ["Selected Bills"] = rows }, overwriteFile: true);
             MessageBox.Show($"Exported {fullList.Count} selected bill(s) to Excel.", "Excel Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-
-        private void DeleteSelected_Click(object sender, RoutedEventArgs e)
-        {
-            var selected = GetSelectedInvoices();
-            if (selected.Count == 0)
-            {
-                MessageBox.Show("Please select one or more bill rows to delete.", "Select Bill", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            var confirm = MessageBox.Show(
-                $"Permanently DELETE {selected.Count} selected bill(s)?\n\nThis removes the bills, line items, and payment records forever. Stock (if tracked) will be restored.",
-                "Confirm Permanent Delete",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (confirm != MessageBoxResult.Yes) return;
-
-            var deleted = 0;
-            foreach (var row in selected)
-            {
-                _ctx.InvoiceRepo.DeleteInvoice(row.InvoiceId, _ctx.Settings.EnableStockTracking);
-                deleted++;
-            }
-
-            LoadBills(showSuggestions: false);
-            MessageBox.Show($"Permanently deleted {deleted} bill(s).", "Delete Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
     }
 }

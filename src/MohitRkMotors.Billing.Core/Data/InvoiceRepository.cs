@@ -305,6 +305,9 @@ namespace MohitRkMotors.Billing.Core.Data
 
                     invoice.InvoiceNumber = existingNumber;
 
+                    // Same transaction as the edit: the old version is kept if and only if the edit succeeds.
+                    ArchiveCurrentVersion(conn, tx, invoice.InvoiceId, nowUtc, actingUser);
+
                     if (settings.EnableStockTracking)
                     {
                         using (var oldCmd = new SQLiteCommand("SELECT ItemId, Quantity FROM InvoiceItems WHERE InvoiceId = @id AND ItemId IS NOT NULL;", conn, tx))
@@ -515,84 +518,89 @@ namespace MohitRkMotors.Billing.Core.Data
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
             {
                 conn.Open();
-                Invoice invoice = null;
-                using (var cmd = new SQLiteCommand($@"
-                    SELECT {InvoiceSelectColumns}
-                    FROM Invoices
-                    WHERE InvoiceId = @id;", conn))
-                {
-                    cmd.Parameters.AddWithValue("@id", invoiceId);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        if (r.Read())
-                        {
-                            invoice = MapInvoice(r);
-                        }
-                    }
-                }
-
-                if (invoice == null) return null;
-
-                using (var cmd = new SQLiteCommand(@"
-                    SELECT InvoiceItemId, InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
-                           Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
-                           TaxRate, TaxAmount, LineTotal
-                    FROM InvoiceItems
-                    WHERE InvoiceId = @id
-                    ORDER BY InvoiceItemId ASC;", conn))
-                {
-                    cmd.Parameters.AddWithValue("@id", invoiceId);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            invoice.Items.Add(new InvoiceItem
-                            {
-                                InvoiceItemId = r.GetInt64(0),
-                                InvoiceId = r.GetInt64(1),
-                                ItemId = r.IsDBNull(2) ? (long?)null : r.GetInt64(2),
-                                ItemCodeSnapshot = r.GetString(3),
-                                DescriptionSnapshot = r.GetString(4),
-                                HsnSacSnapshot = r.GetString(5),
-                                Quantity = Convert.ToDecimal(r.GetDouble(6), CultureInfo.InvariantCulture),
-                                Unit = r.GetString(7),
-                                UnitPrice = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
-                                DiscountPercent = Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
-                                DiscountAmount = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
-                                TaxRate = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
-                                TaxAmount = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture),
-                                LineTotal = Convert.ToDecimal(r.GetDouble(13), CultureInfo.InvariantCulture)
-                            });
-                        }
-                    }
-                }
-
-                using (var pCmd = new SQLiteCommand(@"
-                    SELECT PaymentId, InvoiceId, PaymentDate, Amount, PaymentMode, Reference
-                    FROM Payments
-                    WHERE InvoiceId = @id
-                    ORDER BY PaymentId ASC;", conn))
-                {
-                    pCmd.Parameters.AddWithValue("@id", invoiceId);
-                    using (var r = pCmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            invoice.Payments.Add(new PaymentRecord
-                            {
-                                PaymentId = r.GetInt64(0),
-                                InvoiceId = r.GetInt64(1),
-                                PaymentDate = DateTime.Parse(r.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                                Amount = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture),
-                                PaymentMode = r.GetString(4),
-                                Reference = r.GetString(5)
-                            });
-                        }
-                    }
-                }
-
-                return invoice;
+                return LoadInvoice(conn, null, invoiceId);
             }
+        }
+
+        private static Invoice LoadInvoice(SQLiteConnection conn, SQLiteTransaction tx, long invoiceId)
+        {
+            Invoice invoice = null;
+            using (var cmd = new SQLiteCommand($@"
+                SELECT {InvoiceSelectColumns}
+                FROM Invoices
+                WHERE InvoiceId = @id;", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", invoiceId);
+                using (var r = cmd.ExecuteReader())
+                {
+                    if (r.Read())
+                    {
+                        invoice = MapInvoice(r);
+                    }
+                }
+            }
+
+            if (invoice == null) return null;
+
+            using (var cmd = new SQLiteCommand(@"
+                SELECT InvoiceItemId, InvoiceId, ItemId, ItemCodeSnapshot, DescriptionSnapshot, HsnSacSnapshot,
+                       Quantity, Unit, UnitPrice, DiscountPercent, DiscountAmount,
+                       TaxRate, TaxAmount, LineTotal
+                FROM InvoiceItems
+                WHERE InvoiceId = @id
+                ORDER BY InvoiceItemId ASC;", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", invoiceId);
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        invoice.Items.Add(new InvoiceItem
+                        {
+                            InvoiceItemId = r.GetInt64(0),
+                            InvoiceId = r.GetInt64(1),
+                            ItemId = r.IsDBNull(2) ? (long?)null : r.GetInt64(2),
+                            ItemCodeSnapshot = r.GetString(3),
+                            DescriptionSnapshot = r.GetString(4),
+                            HsnSacSnapshot = r.GetString(5),
+                            Quantity = Convert.ToDecimal(r.GetDouble(6), CultureInfo.InvariantCulture),
+                            Unit = r.GetString(7),
+                            UnitPrice = Convert.ToDecimal(r.GetDouble(8), CultureInfo.InvariantCulture),
+                            DiscountPercent = Convert.ToDecimal(r.GetDouble(9), CultureInfo.InvariantCulture),
+                            DiscountAmount = Convert.ToDecimal(r.GetDouble(10), CultureInfo.InvariantCulture),
+                            TaxRate = Convert.ToDecimal(r.GetDouble(11), CultureInfo.InvariantCulture),
+                            TaxAmount = Convert.ToDecimal(r.GetDouble(12), CultureInfo.InvariantCulture),
+                            LineTotal = Convert.ToDecimal(r.GetDouble(13), CultureInfo.InvariantCulture)
+                        });
+                    }
+                }
+            }
+
+            using (var pCmd = new SQLiteCommand(@"
+                SELECT PaymentId, InvoiceId, PaymentDate, Amount, PaymentMode, Reference
+                FROM Payments
+                WHERE InvoiceId = @id
+                ORDER BY PaymentId ASC;", conn, tx))
+            {
+                pCmd.Parameters.AddWithValue("@id", invoiceId);
+                using (var r = pCmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        invoice.Payments.Add(new PaymentRecord
+                        {
+                            PaymentId = r.GetInt64(0),
+                            InvoiceId = r.GetInt64(1),
+                            PaymentDate = DateTime.Parse(r.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                            Amount = Convert.ToDecimal(r.GetDouble(3), CultureInfo.InvariantCulture),
+                            PaymentMode = r.GetString(4),
+                            Reference = r.GetString(5)
+                        });
+                    }
+                }
+            }
+
+            return invoice;
         }
 
         public InvoiceHistoryPage SearchAndFilter(
@@ -1040,45 +1048,52 @@ namespace MohitRkMotors.Billing.Core.Data
             }
         }
 
-        public void DeleteInvoice(long invoiceId, bool restoreStock, string actingUser = "Operator")
+        /// <summary>Earlier versions of a bill, newest first. The live Invoices row is always the current version.</summary>
+        public List<InvoiceVersion> GetVersions(long invoiceId)
         {
-            var invoice = GetById(invoiceId);
-            if (invoice == null) throw new InvalidOperationException("Invoice not found.");
-
-            var nowUtc = DateTime.UtcNow.ToString("o");
+            var list = new List<InvoiceVersion>();
             using (var conn = new SQLiteConnection(_paths.BuildConnectionString()))
             {
                 conn.Open();
-                using (var tx = conn.BeginTransaction())
+                using (var cmd = new SQLiteCommand(@"
+                    SELECT VersionId, InvoiceId, VersionNumber, ReplacedAt, ReplacedBy, SnapshotXml
+                    FROM InvoiceVersions
+                    WHERE InvoiceId = @id
+                    ORDER BY VersionNumber DESC;", conn))
                 {
-                    if (restoreStock && invoice.Status != InvoiceStatus.Cancelled)
+                    cmd.Parameters.AddWithValue("@id", invoiceId);
+                    using (var r = cmd.ExecuteReader())
                     {
-                        foreach (var line in invoice.Items)
+                        while (r.Read())
                         {
-                            if (line.ItemId.HasValue)
-                                AdjustItemStock(conn, tx, line.ItemId.Value, line.Quantity, nowUtc);
+                            list.Add(new InvoiceVersion
+                            {
+                                VersionId = r.GetInt64(0),
+                                InvoiceId = r.GetInt64(1),
+                                VersionNumber = r.GetInt32(2),
+                                ReplacedAt = DateTime.Parse(r.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                                ReplacedBy = r.GetString(4),
+                                Snapshot = InvoiceSnapshotSerializer.Deserialize(r.GetString(5))
+                            });
                         }
                     }
-
-                    foreach (var sql in new[]
-                    {
-                        "DELETE FROM CreditNotes WHERE OriginalInvoiceId = @id;",
-                        "DELETE FROM Payments WHERE InvoiceId = @id;",
-                        "DELETE FROM InvoiceItems WHERE InvoiceId = @id;",
-                        "DELETE FROM Invoices WHERE InvoiceId = @id;"
-                    })
-                    {
-                        using (var cmd = new SQLiteCommand(sql, conn, tx))
-                        {
-                            cmd.Parameters.AddWithValue("@id", invoiceId);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    AuditRepository.Log(conn, tx, "DeleteInvoice", "Invoice", invoice.InvoiceNumber,
-                        $"Deleted bill {invoice.InvoiceNumber} (Total={invoice.GrandTotal:0.00}, RestoreStock={restoreStock})", actingUser);
-                    tx.Commit();
                 }
+            }
+            return list;
+        }
+
+        private static void ArchiveCurrentVersion(SQLiteConnection conn, SQLiteTransaction tx, long invoiceId, string nowUtc, string actingUser)
+        {
+            var current = LoadInvoice(conn, tx, invoiceId);
+            using (var cmd = new SQLiteCommand(@"
+                INSERT INTO InvoiceVersions (InvoiceId, VersionNumber, ReplacedAt, ReplacedBy, SnapshotXml)
+                VALUES (@id, (SELECT IFNULL(MAX(VersionNumber), 0) + 1 FROM InvoiceVersions WHERE InvoiceId = @id), @now, @user, @xml);", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", invoiceId);
+                cmd.Parameters.AddWithValue("@now", nowUtc);
+                cmd.Parameters.AddWithValue("@user", actingUser ?? string.Empty);
+                cmd.Parameters.AddWithValue("@xml", InvoiceSnapshotSerializer.Serialize(current));
+                cmd.ExecuteNonQuery();
             }
         }
 

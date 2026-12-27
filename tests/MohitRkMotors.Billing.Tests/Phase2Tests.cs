@@ -269,7 +269,7 @@ namespace MohitRkMotors.Billing.Tests
         }
 
         [TestMethod]
-        public void DeviceLock_IndianStates_AndDeleteInvoice_WorkAsExpected()
+        public void DeviceLock_IndianStates_AndCancelInvoice_WorkAsExpected()
         {
             // Device lock verification
             var fp1 = DeviceLockService.GetCurrentDeviceFingerprint();
@@ -286,7 +286,7 @@ namespace MohitRkMotors.Billing.Tests
             Assert.IsTrue(IndianStates.IsValidGstinFormat("08AAACP1234A1Z5"));
             Assert.IsFalse(IndianStates.IsValidGstinFormat("INVALID"));
 
-            // DeleteInvoice restores stock and removes bill completely
+            // CancelInvoice restores stock and keeps the bill on record
             var settings = _settingsRepo.Load();
             settings.EnableStockTracking = true;
             _settingsRepo.Save(settings);
@@ -297,7 +297,7 @@ namespace MohitRkMotors.Billing.Tests
             var inv = new Invoice
             {
                 BillType = BillType.Estimate,
-                CustomerNameSnapshot = "Delete Test",
+                CustomerNameSnapshot = "Cancel Test",
                 VehicleNumberSnapshot = "RJ14DEL001",
                 AmountPaid = 200m
             };
@@ -306,9 +306,9 @@ namespace MohitRkMotors.Billing.Tests
             var saved = _invoiceRepo.CreateInvoice(inv, settings);
 
             Assert.AreEqual(7m, _itemRepo.GetById(item.ItemId).StockQuantity);
-            _invoiceRepo.DeleteInvoice(saved.InvoiceId, restoreStock: true);
+            _invoiceRepo.CancelInvoice(saved.InvoiceId, "Test", restoreStock: true);
 
-            Assert.IsNull(_invoiceRepo.GetById(saved.InvoiceId));
+            Assert.AreEqual(InvoiceStatus.Cancelled, _invoiceRepo.GetById(saved.InvoiceId).Status);
             Assert.AreEqual(10m, _itemRepo.GetById(item.ItemId).StockQuantity);
 
             // Direct SetInvoicePaidAmount + Pending filter + DashboardSummary pending counts
@@ -588,6 +588,57 @@ namespace MohitRkMotors.Billing.Tests
             var updatedPay = _invoiceRepo.UpdateInvoice(updated, settings);
             Assert.IsTrue(updatedPay.ShowPaymentOnBill == true);
             Assert.AreEqual(850m, updatedPay.BalanceDue);
+        }
+
+        [TestMethod]
+        public void EditBill_KeepsEveryEarlierVersion_AndFailedEditAddsNone()
+        {
+            var settings = _settingsRepo.Load();
+            var inv = new Invoice
+            {
+                CustomerNameSnapshot = "Version Customer",
+                Notes = "Line 1\r\nLine 2 \u0001 <&>",
+                AmountPaid = 100m
+            };
+            inv.Items.Add(new InvoiceItem { DescriptionSnapshot = "Brake Pad", Quantity = 1.5m, UnitPrice = 200m });
+            InvoiceCalculator.CalculateInvoice(inv, settings.TaxMode, settings.DiscountStage, false);
+            var bill = _invoiceRepo.CreateInvoice(inv, settings);
+            Assert.AreEqual(0, _invoiceRepo.GetVersions(bill.InvoiceId).Count);
+
+            bill = _invoiceRepo.GetById(bill.InvoiceId);
+            bill.Items[0].UnitPrice = 400m;
+            bill.Notes = "Changed";
+            InvoiceCalculator.CalculateInvoice(bill, settings.TaxMode, settings.DiscountStage, false);
+            bill = _invoiceRepo.UpdateInvoice(bill, settings);
+
+            bill.CustomerNameSnapshot = "Renamed Customer";
+            bill.Items.Add(new InvoiceItem { DescriptionSnapshot = "Horn", Quantity = 1m, UnitPrice = 50m });
+            InvoiceCalculator.CalculateInvoice(bill, settings.TaxMode, settings.DiscountStage, false);
+            bill = _invoiceRepo.UpdateInvoice(bill, settings);
+
+            var versions = _invoiceRepo.GetVersions(bill.InvoiceId);
+            Assert.AreEqual(2, versions.Count);
+            Assert.AreEqual(2, versions[0].VersionNumber);
+            Assert.AreEqual(600m, versions[0].Snapshot.GrandTotal);
+            Assert.AreEqual("Version Customer", versions[0].Snapshot.CustomerNameSnapshot);
+            Assert.AreEqual(1, versions[0].Snapshot.Items.Count);
+
+            var first = versions[1].Snapshot;
+            Assert.AreEqual(1, versions[1].VersionNumber);
+            Assert.AreEqual(bill.InvoiceNumber, first.InvoiceNumber);
+            Assert.AreEqual(300m, first.GrandTotal);
+            Assert.AreEqual(200m, first.Items[0].UnitPrice);
+            Assert.AreEqual("Line 1\r\nLine 2 \u0001 <&>", first.Notes);
+            Assert.AreEqual(100m, first.Payments[0].Amount);
+            Assert.AreEqual(650m, bill.GrandTotal);
+
+            // An edit rejected part-way (payments exceed new total) must not leave a version behind
+            _paymentRepo.RecordPayment(bill.InvoiceId, 100m, "UPI", "");
+            bill = _invoiceRepo.GetById(bill.InvoiceId);
+            bill.Items.RemoveAt(0);
+            InvoiceCalculator.CalculateInvoice(bill, settings.TaxMode, settings.DiscountStage, false);
+            Assert.ThrowsException<InvalidOperationException>(() => _invoiceRepo.UpdateInvoice(bill, settings));
+            Assert.AreEqual(2, _invoiceRepo.GetVersions(bill.InvoiceId).Count);
         }
 
         [TestMethod]

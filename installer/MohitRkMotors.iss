@@ -24,6 +24,10 @@ MinVersion=6.1sp1
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+; Shown on Windows 7 without SP1, where .NET Framework 4.8 (and so this app) cannot run.
+WindowsServicePackRequired=This PC has Windows 7 without Service Pack %2, which this program needs.%n%nWindows Update may no longer work on this PC, so install it by hand:%n%n1. On another PC, download "KB976932" (Windows 7 Service Pack 1) from catalog.update.microsoft.com. Choose x64 for 64-bit Windows or x86 for 32-bit.%n2. Copy it here with a pen drive, run it, and restart.%n3. Install Microsoft .NET Framework 4.8 (offline installer).%n4. Run this setup again.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 

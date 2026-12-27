@@ -20,9 +20,9 @@
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="EditBillBtn" Content="Edit Bill" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="EditBill_Click" />
+                    <Button x:Name="VersionsBtn" Content="Old Versions" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Versions_Click" />
                     <Button x:Name="ReturnBtn" Content="Returns / Credit Note" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="OpenReturnPopup_Click" />
-                    <Button x:Name="CancelBillBtn" Content="Cancel Bill" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="CancelBill_Click" />
-                    <Button x:Name="DeleteBillBtn" Content="Delete Bill" Style="{StaticResource DangerButton}" Click="DeleteBill_Click" />
+                    <Button x:Name="CancelBillBtn" Content="Cancel Bill" Style="{StaticResource SecondaryButton}" Click="CancelBill_Click" />
                 </StackPanel>
             </DockPanel>
         </Border>
